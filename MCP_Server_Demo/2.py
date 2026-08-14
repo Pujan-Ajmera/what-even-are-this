@@ -11,4 +11,4 @@ def greet(name:str)->str:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="http", host="localhost", port=8000)
+    mcp.run(transport="http", host="localhost", port=8000,path="/one")

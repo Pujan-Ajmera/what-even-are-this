@@ -1,7 +1,7 @@
 import asyncio
 from fastmcp import Client
 
-client = Client("http://localhost:8000/mcp")
+client = Client("http://localhost:8000/one")
 
 # chatgpt says that this mcp in the link is the name of the server which we made like mcp = FastMCP("demo 2")
 
