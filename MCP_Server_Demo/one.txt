@@ -16,3 +16,34 @@
 │       │ greet tool   │     │
 │       └──────────────┘     │
 └────────────────────────────┘
+
+
+asyncio.run()
+      │
+      ▼
+call_tool("Lloyd")
+      │
+      ▼
+connect to MCP server
+      │
+      ▼
+localhost:8000/mcp
+      │
+      ▼
+call tool "greet"
+      │
+      │ {"name": "Lloyd"}
+      ▼
+FastMCP server
+      │
+      ▼
+greet("Lloyd")
+      │
+      ▼
+"Hello Lloyd!"
+      │
+      ▼
+result
+      │
+      ▼
+print()
