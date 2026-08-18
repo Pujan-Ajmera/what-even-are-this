@@ -17,7 +17,7 @@ async def call_function_fun():
 async def call_function_fun_with_annotations():
     async with client:
         result2 = await client.call_tool("fun2",{"a":1,"b":2})
-        # print(f"fun2 (with annotations):    {result2}")
+        # print(f"fun2 (with annotations):    {result2}")   
         print(f"Type: {type(result2.structured_content['result'])}")
 
 
