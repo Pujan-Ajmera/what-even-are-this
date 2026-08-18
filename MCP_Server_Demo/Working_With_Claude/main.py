@@ -1,7 +1,7 @@
 import random
 from fastmcp import FastMCP
 
-mcp = FastMCP("Demo 1")
+mcp = FastMCP("Usage")
 
 @mcp.tool
 def roll_dice(n_dice:int = 1)-> list[int]:
