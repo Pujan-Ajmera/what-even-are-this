@@ -1,10 +1,12 @@
 [
     {
-        "text": "mark lin present",
-        "date": "2026-08-19"
+        "text": "Rinku - mark absent",
+        "date": "2026-08-19",
+        "category": "TA"
     },
     {
-        "text": "mark jay as present, category: ta",
+        "text": "Submit DB assignment",
+        "category": "college",
         "date": "2026-08-19"
     }
 ]
