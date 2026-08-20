@@ -1,8 +1,11 @@
+#region imports
 from fastmcp import FastMCP
 import json
 from pathlib import Path
 from datetime import datetime
+#endregion
 
+#region constants
 NOTES_FILE = Path(__file__).parent/"notes.json"
 mcp = FastMCP("MyNotes")
 CATEGORIES = {
@@ -14,8 +17,9 @@ CATEGORIES = {
     "projects": ["project", "projects"],
     "other": ["other", "misc", "miscellaneous"]
 }
+#endregion
 
-
+#region functions
 def normalize_category(category: str) -> str:
     category = category.lower().strip()
 
@@ -24,8 +28,9 @@ def normalize_category(category: str) -> str:
             return standard_category
 
     return "other"
+#endregion
 
-
+#region tools
 @mcp.tool
 def check_working():
     """
@@ -58,8 +63,29 @@ def add_note(note: str,category: str = "general") -> str:
         json.dump(notes, f, indent=4, ensure_ascii=False)
 
     return f"Note added: {note}"
+#endregion
+
+@mcp.tool
+
+def get_notes(category: str = None) -> list:
+    """
+    A tool to retrieve notes from the MyNotes instance.
+    """
+    if NOTES_FILE.exists():
+        try:
+            with open(NOTES_FILE,"r", encoding="utf-8") as f:
+                notes = json.load(f)
+        except (json.JSONDecodeError, FileNotFoundError):
+            notes = []
+    else:
+        notes = []
+
+    if category is not None:
+        category = normalize_category(category)
+        notes = [note for note in notes if note["category"] == category]
+
+    return notes
 
 
-#
 if __name__ == "__main__":
     mcp.run()
