@@ -1,0 +1,11 @@
+[project]
+name = "mcp-store-images"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "cloudinary>=1.46.0",
+    "fastmcp>=3.4.7",
+    "requests>=2.34.2",
+]
