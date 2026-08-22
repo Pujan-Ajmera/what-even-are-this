@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime,timezone
 
 import cloudinary
 import cloudinary.uploader
@@ -86,3 +86,70 @@ class CloudinaryService:
         )
 
         return result.get("resources", [])
+
+    def get_today_images(self):
+        """
+        Get images uploaded today.
+        """
+
+        result = self.api.resources(
+            type="upload",
+            resource_type="image",
+            max_results=100
+        )
+
+        today = datetime.now(timezone.utc).date()
+        today_images = []
+
+        for image in result.get("resources", []):
+            created_at = datetime.fromisoformat(
+                image["created_at"].replace("Z", "+00:00")
+            )
+
+            if created_at.date() == today:
+                today_images.append(image)
+
+        return today_images
+
+    from datetime import datetime, timezone
+
+
+def delete_images_before(self, date):
+    """
+    Delete all images created before the given date.
+
+    date format:
+        YYYY-MM-DD
+    """
+
+    cutoff_date = datetime.strptime(
+        date, "%Y-%m-%d"
+    ).date()
+
+    deleted = []
+
+    result = self.cloudinary.api.resources(
+        type="upload",
+        resource_type="image",
+        max_results=100
+    )
+
+    for image in result.get("resources", []):
+
+        created_at = datetime.fromisoformat(
+            image["created_at"].replace("Z", "+00:00")
+        )
+
+        if created_at.date() < cutoff_date:
+
+            public_id = image["public_id"]
+
+            delete_result = self.cloudinary.uploader.destroy(
+                public_id,
+                resource_type="image"
+            )
+
+            if delete_result.get("result") == "ok":
+                deleted.append(public_id)
+
+    return deleted
