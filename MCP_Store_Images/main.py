@@ -6,6 +6,8 @@ import cloudinary
 import cloudinary.uploader
 import requests
 import cloudinary.api
+import base64
+import binascii
 from dotenv import load_dotenv
 mcp = FastMCP("Images")
 
@@ -37,16 +39,40 @@ class CloudinaryService:
         self.uploader = cloudinary.uploader
         self.api = cloudinary.api
 
-    def upload_image(self, image_path, folder="images"):
+    def upload_image(self, image_path=None, image_data=None, mime_type=None, folder="images"):
         """
-        Upload an image to Cloudinary.
+        Upload an image to Cloudinary, either from a local file path
+        or from base64-encoded image bytes (e.g. a pasted image).
+
+        Args:
+            image_path: Path to a local image file. Use this OR image_data.
+            image_data: Base64-encoded image bytes (no data URI prefix needed).
+            mime_type: MIME type of the image, e.g. "image/png". Required if image_data is used.
+            folder: Cloudinary folder to upload into.
 
         Returns:
             Cloudinary upload response dictionary.
         """
+        if not image_path and not image_data:
+            raise ValueError("Either image_path or image_data must be provided")
+
+        if image_path:
+            upload_source = image_path
+        else:
+            if not mime_type:
+                raise ValueError("mime_type is required when uploading via image_data")
+
+            if image_data.startswith("data:"):
+                image_data = image_data.split(",", 1)[-1]
+
+            try:
+                base64.b64decode(image_data, validate=True)
+            except (binascii.Error, ValueError) as e:
+                raise ValueError(f"Invalid base64 image data: {e}")
+            upload_source = f"data:{mime_type};base64,{image_data}"
 
         result = self.uploader.upload(
-            image_path,
+            upload_source,
             folder=folder,
             resource_type="image"
         )
@@ -161,15 +187,9 @@ service = CloudinaryService()
 def upload_image(image_path: str, folder: str = "images"):
     """
     Upload an image to Cloudinary.
-
-    Args:
-        image_path (str): Path to the image file.
-        folder (str): Folder in Cloudinary to upload the image to.
-
-    Returns:
-        dict: Cloudinary upload response.
+    
     """
-    return service.upload_image(image_path, folder)
+    return service.upload_image(image_path=image_path, folder=folder)
 
 
 @mcp.tool
@@ -217,6 +237,31 @@ def get_images(folder: str = "images", max_results: int = 100):
 
 
 @mcp.tool
+def upload_image(
+    image_path: str = None,
+    image_data: str = None,
+    mime_type: str = None,
+    folder: str = "images"
+):
+    """
+    Upload an image to Cloudinary.
+
+    Provide either:
+    - image_path: a local file path to an existing image, OR
+    - image_data + mime_type: base64-encoded image bytes (e.g. a pasted/inline image)
+
+    Args:
+        image_path: Path to a local image file.
+        image_data: Base64-encoded image bytes (no data URI prefix needed).
+        mime_type: MIME type of the image, e.g. "image/png". Required if image_data is used.
+        folder: Cloudinary folder to upload into (default "images").
+    """
+    return service.upload_image(
+        image_path=image_path,
+        image_data=image_data,
+        mime_type=mime_type,
+        folder=folder
+    )
 
 @mcp.tool()
 def get_today_images() -> list[Image]:
