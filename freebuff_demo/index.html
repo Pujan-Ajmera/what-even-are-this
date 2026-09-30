@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sonora — dreamy music visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mist:#d8e2dc;
+    --cream:#ffe5d9;
+    --blush:#ffcad4;
+    --rose:#f4acb7;
+    --mauve:#9d8189;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:'Inter',sans-serif;
+    background:#ffe5d9;
+    color:var(--mauve);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+    touch-action:manipulation;
+  }
+  body.idle{cursor:none}
+  body.idle .ui-fade{opacity:0;pointer-events:none}
+
+  #stage{position:fixed;inset:0}
+  #bg,#viz{position:absolute;inset:0;width:100%;height:100%}
+  #grain,#vignette{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #grain{opacity:.05;mix-blend-mode:multiply}
+  #vignette{
+    background:radial-gradient(ellipse at center, rgba(157,129,137,0) 46%, rgba(157,129,137,.12) 100%);
+  }
+
+  .ui-fade{transition:opacity .6s ease}
+
+  /* ---------- top-left wordmark ---------- */
+  #wordmark{
+    position:fixed;top:28px;left:34px;z-index:20;user-select:none;
+    font-family:'Cormorant Garamond',serif;
+    font-size:28px;font-weight:500;color:var(--mauve);
+    letter-spacing:.04em;line-height:1;
+  }
+
+  /* ---------- glass control bar ---------- */
+  #controls{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    z-index:20;display:flex;align-items:center;gap:14px;
+    max-width:min(94vw,980px);
+    padding:10px 18px;
+    background:rgba(255,255,255,.35);
+    -webkit-backdrop-filter:blur(18px);
+    backdrop-filter:blur(18px);
+    border:1px solid rgba(157,129,137,.25);
+    border-radius:999px;
+    box-shadow:0 10px 40px rgba(157,129,137,.25);
+  }
+  .icon-btn{
+    appearance:none;border:0;background:transparent;cursor:pointer;
+    width:44px;height:44px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    color:var(--mauve);flex:0 0 auto;
+    transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .icon-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(157,129,137,.3)}
+  .icon-btn:active{transform:scale(.96);box-shadow:none}
+  .icon-btn:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+  #playBtn{background:var(--rose);box-shadow:0 6px 18px rgba(244,172,183,.55)}
+  #playBtn:hover{box-shadow:0 8px 22px rgba(244,172,183,.65)}
+  #playBtn svg{stroke:#fff}
+  .icon-btn svg{stroke:var(--mauve);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+  #titleWrap{min-width:0;max-width:180px}
+  #trackTitle{
+    font-size:13px;color:var(--mauve);white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;line-height:1.2;
+  }
+  #modeLabel{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-top:2px}
+
+  #seek{
+    -webkit-appearance:none;appearance:none;
+    width:150px;height:14px;background:transparent;cursor:pointer;flex:0 0 auto;
+  }
+  #seek::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right, var(--rose) 0%, var(--rose) var(--fill,0%), rgba(157,129,137,.3) var(--fill,0%))}
+  #seek::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(to right, var(--rose) 0%, var(--rose) var(--fill,0%), rgba(157,129,137,.3) var(--fill,0%))}
+  #seek::-moz-range-progress{height:3px;border-radius:2px;background:var(--rose)}
+  #seek::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:12px;height:12px;border-radius:50%;
+    background:#fff;border:1.5px solid var(--rose);
+    box-shadow:0 2px 8px rgba(157,129,137,.35);margin-top:-4.5px;
+  }
+  #seek::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;background:#fff;
+    border:1.5px solid var(--rose);box-shadow:0 2px 8px rgba(157,129,137,.35);
+  }
+  #seek:disabled{opacity:.35;cursor:default}
+  #seek:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+
+  #volume{
+    -webkit-appearance:none;appearance:none;
+    width:80px;height:14px;background:transparent;cursor:pointer;flex:0 0 auto;
+  }
+  #volume::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right, var(--rose) 0%, var(--rose) var(--fill,80%), rgba(157,129,137,.3) var(--fill,80%))}
+  #volume::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(to right, var(--rose) 0%, var(--rose) var(--fill,80%), rgba(157,129,137,.3) var(--fill,80%))}
+  #volume::-moz-range-progress{height:3px;border-radius:2px;background:var(--rose)}
+  #volume::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:12px;height:12px;border-radius:50%;
+    background:#fff;border:1.5px solid var(--rose);
+    box-shadow:0 2px 8px rgba(157,129,137,.35);margin-top:-4.5px;
+  }
+  #volume::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;background:#fff;
+    border:1.5px solid var(--rose);box-shadow:0 2px 8px rgba(157,129,137,.35);
+  }
+  #volume:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+
+  .divider{width:1px;height:26px;background:rgba(157,129,137,.25);flex:0 0 auto}
+
+  #modes{display:flex;gap:6px;align-items:center}
+  .mode-btn{
+    appearance:none;cursor:pointer;border:1px solid rgba(157,129,137,.3);
+    background:transparent;color:var(--mauve);
+    font-family:'Inter',sans-serif;font-size:11px;letter-spacing:.02em;
+    padding:8px 14px;min-height:32px;border-radius:999px;
+    transition:background .18s ease, box-shadow .18s ease, transform .18s ease, color .18s ease;
+  }
+  .mode-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(157,129,137,.25)}
+  .mode-btn:active{transform:scale(.96)}
+  .mode-btn:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+  .mode-btn.active{background:var(--blush);border-color:transparent;color:var(--mauve);box-shadow:0 4px 12px rgba(255,202,212,.7)}
+
+  #sources{display:flex;gap:6px;align-items:center}
+  .src-btn{
+    appearance:none;cursor:pointer;border:1px solid rgba(157,129,137,.3);
+    background:transparent;color:var(--mauve);
+    font-family:'Inter',sans-serif;font-size:11px;
+    padding:8px 14px;min-height:32px;border-radius:999px;
+    transition:background .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+  .src-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(157,129,137,.25)}
+  .src-btn:active{transform:scale(.96)}
+  .src-btn:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+  .src-btn.active{background:rgba(244,172,183,.28);border-color:rgba(244,172,183,.8)}
+
+  /* ---------- welcome card ---------- */
+  #welcome{
+    position:fixed;inset:0;z-index:30;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center, rgba(255,229,217,.14) 0%, rgba(216,226,220,.05) 100%);
+    transition:opacity .7s ease;
+  }
+  #welcome.hidden{opacity:0;pointer-events:none}
+  .card{
+    text-align:center;padding:56px 64px;border-radius:36px;
+    background:rgba(255,255,255,.28);
+    -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+    border:1px solid rgba(157,129,137,.22);
+    box-shadow:0 24px 70px rgba(157,129,137,.28);
+    max-width:92vw;
+  }
+  .card h1{
+    font-family:'Cormorant Garamond',serif;font-weight:500;
+    font-size:clamp(34px,6vw,56px);color:var(--mauve);line-height:1.12;
+  }
+  .card p{font-size:13px;margin-top:14px;color:var(--mauve);opacity:.8}
+  .cta-row{display:flex;gap:14px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+  .cta{
+    appearance:none;cursor:pointer;border-radius:999px;
+    font-family:'Inter',sans-serif;font-size:13px;font-weight:500;
+    padding:14px 30px;min-height:44px;
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .cta:hover{transform:translateY(-1px)}
+  .cta:active{transform:scale(.96)}
+  .cta:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+  .cta-filled{background:var(--rose);color:#fff;border:0;box-shadow:0 10px 30px rgba(244,172,183,.6)}
+  .cta-filled:hover{box-shadow:0 12px 34px rgba(244,172,183,.75)}
+  .cta-outline{background:transparent;color:var(--mauve);border:1px solid var(--mauve)}
+
+  /* ---------- drag overlay ---------- */
+  #dropOverlay{
+    position:fixed;inset:0;z-index:40;display:none;
+    background:rgba(255,229,217,.35);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  }
+  #dropOverlay.on{display:block}
+  #dropOverlay .inner{
+    position:absolute;inset:18px;border:2px dashed var(--rose);border-radius:28px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Cormorant Garamond',serif;font-size:40px;color:var(--mauve);
+  }
+
+  /* ---------- toasts ---------- */
+  #toasts{
+    position:fixed;top:24px;left:50%;transform:translateX(-50%);
+    z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;
+    pointer-events:none;
+  }
+  .toast{
+    background:rgba(255,255,255,.5);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border:1px solid rgba(157,129,137,.3);border-radius:999px;
+    padding:10px 22px;font-size:12.5px;color:var(--mauve);
+    box-shadow:0 8px 30px rgba(157,129,137,.25);
+    opacity:0;transform:translateY(-8px);
+    transition:opacity .3s ease, transform .3s ease;
+    max-width:86vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateY(0)}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:640px){
+    #controls{flex-wrap:wrap;justify-content:center;border-radius:28px;gap:8px;padding:12px;max-width:96vw;row-gap:10px}
+    #titleWrap{display:none}
+    #seek{width:calc(100% - 8px);order:10;flex:1 0 auto}
+    .mode-btn,.src-btn{min-height:44px;padding:10px 16px}
+    .icon-btn{width:46px;height:46px}
+    .divider{display:none}
+    #wordmark{top:18px;left:20px;font-size:24px}
+    .card{padding:40px 26px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="viz" aria-hidden="true"></canvas>
+<canvas id="grain" aria-hidden="true"></canvas>
+<div id="vignette"></div>
+
+<div id="wordmark" class="ui-fade">sonora</div>
+
+<div id="controls" class="ui-fade" role="toolbar" aria-label="Player controls">
+  <button id="playBtn" class="icon-btn" aria-label="Play or pause">
+    <svg id="playIcon" width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#fff" stroke="none"/></svg>
+    <svg id="pauseIcon" width="20" height="20" viewBox="0 0 24 24" style="display:none"><path d="M8.5 5.5v13M15.5 5.5v13" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+  </button>
+  <div id="titleWrap">
+    <div id="trackTitle">sonora demo</div>
+    <div id="modeLabel">Bloom</div>
+  </div>
+  <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled aria-label="Seek">
+  <input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume">
+  <div class="divider"></div>
+  <div id="modes" role="group" aria-label="Visual mode">
+    <button class="mode-btn active" data-mode="0" aria-label="Bloom mode">Bloom</button>
+    <button class="mode-btn" data-mode="1" aria-label="Silk mode">Silk</button>
+    <button class="mode-btn" data-mode="2" aria-label="Drift mode">Drift</button>
+    <button class="mode-btn" data-mode="3" aria-label="Pillars mode">Pillars</button>
+  </div>
+  <div class="divider"></div>
+  <div id="sources" role="group" aria-label="Audio source">
+    <button class="src-btn active" id="srcDemo" aria-label="Use demo track">Demo</button>
+    <button class="src-btn" id="srcUpload" aria-label="Upload audio file">Upload</button>
+    <button class="src-btn" id="srcMic" aria-label="Use microphone">Mic</button>
+  </div>
+  <button id="fsBtn" class="icon-btn" aria-label="Toggle fullscreen">
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+</div>
+
+<div id="welcome">
+  <div class="card">
+    <h1>Drop a song.<br>Watch it bloom.</h1>
+    <p>or try the demo track</p>
+    <div class="cta-row">
+      <button id="ctaDemo" class="cta cta-filled">Play demo</button>
+      <button id="ctaUpload" class="cta cta-outline">Choose a file</button>
+    </div>
+  </div>
+</div>
+
+<div id="dropOverlay"><div class="inner">Release to play</div></div>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a" hidden>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================== constants ============================== */
+const MIST = [216, 226, 220], CREAM = [255, 229, 217], BLUSH = [255, 202, 212],
+      ROSE = [244, 172, 183], MAUVE = [157, 129, 137];
+
+const TAU = Math.PI * 2;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SMALL_SCREEN = matchMedia('(max-width: 640px)');
+
+/* ============================== dom ============================== */
+const bgCv = document.getElementById('bg'), vizCv = document.getElementById('viz'),
+      grainCv = document.getElementById('grain');
+const bg = bgCv.getContext('2d'), ctx = vizCv.getContext('2d'),
+      grainCtx = grainCv.getContext('2d');
+const $ = id => document.getElementById(id);
+const playBtn = $('playBtn'), playIcon = $('playIcon'), pauseIcon = $('pauseIcon');
+const seek = $('seek'), volume = $('volume'), trackTitle = $('trackTitle'),
+      modeLabel = $('modeLabel');
+const welcome = $('welcome'), dropOverlay = $('dropOverlay'),
+      fileInput = $('fileInput'), toasts = $('toasts');
+
+let W = 0, H = 0, DPR = 1, bgGradTick = 0;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  for (const cv of [bgCv, vizCv]) {
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  }
+  bg.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  initParticles();
+  buildGrain();
+}
+window.addEventListener('resize', resize);
+
+/* film grain: 128x128 tile, redrawn a few times a second */
+let grainTimer = 0;
+function buildGrain() {
+  grainCv.width = 128; grainCv.height = 128;
+  const img = grainCtx.createImageData(128, 128);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (Math.random() * 255) | 0;
+    d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+  }
+  grainCtx.putImageData(img, 0, 0);
+}
+function tickGrain(dt) {
+  grainTimer += dt;
+  if (grainTimer < 0.12) return;
+  grainTimer = 0;
+  const img = grainCtx.createImageData(128, 128), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (Math.random() * 255) | 0;
+    d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+  }
+  grainCtx.putImageData(img, 0, 0);
+}
+
+/* ============================== helpers ============================== */
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+function lerpColor(c1, c2, t, alpha) {
+  return 'rgba(' + ((c1[0] + (c2[0]-c1[0]) * t) | 0) + ',' +
+    ((c1[1] + (c2[1]-c1[1]) * t) | 0) + ',' +
+    ((c1[2] + (c2[2]-c1[2]) * t) | 0) + ',' + alpha + ')';
+}
+/* energy 0..1 -> mist/cream (quiet) .. blush/rose (loud) */
+function energyColor(t, alpha) {
+  if (t < 0.5) return lerpColor(MIST, CREAM, t * 2, alpha);
+  if (t < 0.75) return lerpColor(CREAM, BLUSH, (t - 0.5) * 2, alpha);
+  return lerpColor(BLUSH, ROSE, (t - 0.75) * 4, alpha);
+}
+
+/* value noise (fractal) — small, deterministic */
+const PERM = new Uint8Array(512);
+(() => { const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  for (let i = 255; i > 0; i--) { const j = (Math.random() * (i+1)) | 0;
+    const t = p[i]; p[i] = p[j]; p[j] = t; }
+  for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+})();
+function noise2(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);
+  const aa = PERM[(PERM[xi & 255] + yi) & 255] / 255,
+        ba = PERM[(PERM[(xi+1) & 255] + yi) & 255] / 255,
+        ab = PERM[(PERM[xi & 255] + yi + 1) & 255] / 255,
+        bb = PERM[(PERM[(xi+1) & 255] + yi + 1) & 255] / 255;
+  return lerp(lerp(aa, ba, u), lerp(ab, bb, u), v) * 2 - 1; // -1..1
+}
+
+/* ============================== audio ============================== */
+let actx = null, analyser = null, freqData = null, timeData = null;
+let sourceNode = null, micStream = null, objectUrl = null;
+let srcMode = 'demo';           // 'demo' | 'upload' | 'mic'
+const audioEl = new Audio();
+audioEl.crossOrigin = 'anonymous';
+audioEl.addEventListener('ended', () => setPlaying(false));
+
+let masterGain = null, mediaSrcNode = null, desiredVolume = 0.8;
+function ensureCtx() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = actx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0.82;
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+  timeData = new Uint8Array(analyser.fftSize);
+  // analyser stays disconnected from the speakers; audible sources go through masterGain
+  masterGain = actx.createGain();
+  masterGain.gain.value = desiredVolume;
+  masterGain.connect(actx.destination);
+}
+
+function clearSource() {
+  try { if (sourceNode) sourceNode.disconnect(); } catch (e) {}
+  sourceNode = null;
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  audioEl.pause();
+  stopDemoLoop();
+}
+
+function connectSource(node, audible) {
+  try { if (sourceNode) sourceNode.disconnect(); } catch (e) {}
+  sourceNode = node;
+  node.connect(analyser);
+  if (audible) node.connect(masterGain); // mic stays silent locally to avoid feedback
+}
+
+/* ---------- demo track: 84 BPM dreamy loop ---------- */
+const BPM = 84, SPB = 60 / BPM, BAR = SPB * 4;
+let demoNextTime = 0, demoBar = 0, demoTimer = null, demoGain = null;
+const CHORDS = [
+  [220.00, 261.63, 329.63, 392.00],  // Am7
+  [174.61, 220.00, 261.63, 329.63],  // Fmaj7
+  [130.81, 196.00, 261.63, 329.63],  // C
+  [196.00, 246.94, 293.66, 392.00]   // G
+];
+function scheduleBar(t0, bar) {
+  const chord = CHORDS[bar % CHORDS.length];
+  // pad: detuned triangle pair per voice, slow attack/release
+  for (let v = 0; v < chord.length; v++) {
+    const f = chord[v];
+    for (let d = 0; d < 2; d++) {
+      const o = actx.createOscillator(), g = actx.createGain(),
+            flt = actx.createBiquadFilter();
+      o.type = 'triangle'; o.frequency.value = f * (d ? 1.003 : 0.997);
+      flt.type = 'lowpass'; flt.frequency.value = 1200; flt.Q.value = 0.4;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.028, t0 + 0.9);
+      g.gain.setValueAtTime(0.028, t0 + BAR - 0.7);
+      g.gain.linearRampToValueAtTime(0, t0 + BAR + 0.3);
+      o.connect(flt); flt.connect(g); g.connect(demoGain);
+      o.start(t0); o.stop(t0 + BAR + 0.4);
+    }
+  }
+  // gentle filtered arpeggio, eighth notes
+  const arp = [chord[3], chord[1], chord[2], chord[1], chord[3], chord[2], chord[1], chord[2]];
+  for (let n = 0; n < 8; n++) {
+    const t = t0 + n * SPB * 0.5;
+    const o = actx.createOscillator(), g = actx.createGain(),
+          flt = actx.createBiquadFilter();
+    o.type = 'sine'; o.frequency.value = arp[n] * 2;
+    flt.type = 'lowpass'; flt.frequency.value = 2200;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.02, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.42);
+    o.connect(flt); flt.connect(g); g.connect(demoGain);
+    o.start(t); o.stop(t + 0.5);
+  }
+  // soft kick every beat
+  for (let b = 0; b < 4; b++) {
+    const t = t0 + b * SPB;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(95, t);
+    o.frequency.exponentialRampToValueAtTime(38, t + 0.11);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g); g.connect(demoGain);
+    o.start(t); o.stop(t + 0.2);
+  }
+}
+function demoTick() {
+  if (!actx) return;
+  while (demoNextTime < actx.currentTime + 1.2) {
+    scheduleBar(demoNextTime, demoBar++);
+    demoNextTime += BAR;
+  }
+}
+function startDemo() {
+  ensureCtx();
+  clearSource();
+  srcMode = 'demo';
+  demoGain = actx.createGain(); demoGain.gain.value = 1;
+  connectSource(demoGain, true);
+  demoBar = 0; demoNextTime = actx.currentTime + 0.08;
+  demoTick();
+  demoTimer = setInterval(demoTick, 400);
+  trackTitle.textContent = 'sonora demo — 84 bpm';
+  seek.disabled = true;
+  setPlaying(true);
+}
+function stopDemoLoop() {
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+}
+
+/* ---------- upload ---------- */
+function loadFile(file) {
+  if (!file) return;
+  const ok = /audio\/|\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.type + ' ' + file.name);
+  if (!ok) { toast('Unsupported file — try mp3, wav, ogg or m4a'); return; }
+  ensureCtx();
+  clearSource();
+  srcMode = 'upload';
+  objectUrl = URL.createObjectURL(file);
+  audioEl.src = objectUrl;
+  // createMediaElementSource throws if called twice on the same element — create once, reuse
+  if (!mediaSrcNode) mediaSrcNode = actx.createMediaElementSource(audioEl);
+  connectSource(mediaSrcNode, true);
+  trackTitle.textContent = file.name.replace(/\.[^.]+$/, '');
+  seek.disabled = false;
+  audioEl.play().then(() => setPlaying(true)).catch(() => toast('Could not play this file'));
+}
+function pickFile() { fileInput.click(); }
+
+/* ---------- microphone ---------- */
+async function startMic() {
+  ensureCtx();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    clearSource();
+    srcMode = 'mic';
+    micStream = stream;
+    connectSource(actx.createMediaStreamSource(stream), false);
+    trackTitle.textContent = 'microphone — live';
+    seek.disabled = true;
+    setPlaying(true);
+  } catch (e) {
+    toast('Microphone access denied');
+  }
+}
+
+function switchSource(mode) {
+  if (mode === 'demo') startDemo();
+  else if (mode === 'upload') { pickFile(); }
+  else if (mode === 'mic') startMic();
+  document.querySelectorAll('.src-btn').forEach(b =>
+    b.classList.toggle('active', b === ({ demo: $('srcDemo'), upload: $('srcUpload'), mic: $('srcMic') })[srcMode]));
+}
+
+/* ---------- analysis ---------- */
+const bass = { v: 0 }, mid = { v: 0 }, tre = { v: 0 }, energy = { v: 0 };
+let beat = 0, lastBeatAt = -9;
+let idleT = 0;
+
+function bandAvg(from, to) {  // Hz range -> 0..1
+  if (!analyser) return 0;
+  const nyq = actx.sampleRate / 2, n = analyser.frequencyBinCount;
+  let sum = 0, cnt = 0;
+  const i0 = clamp(Math.floor(from / nyq * n), 0, n - 1);
+  const i1 = clamp(Math.ceil(to / nyq * n), 0, n - 1);
+  for (let i = i0; i <= i1; i++) { sum += freqData[i]; cnt++; }
+  return cnt ? (sum / cnt) / 255 : 0;
+}
+
+const rollAvg = { v: 0 };
+function analyse(dt, t) {
+  const hasAudio = analyser && (sourceNode !== null) &&
+    (srcMode === 'mic' ? true :
+     srcMode === 'upload' ? !audioEl.paused : !!demoTimer);
+
+  if (hasAudio) {
+    analyser.getByteFrequencyData(freqData);
+    bass.v = lerp(bass.v, bandAvg(20, 150), 0.15);
+    mid.v = lerp(mid.v, bandAvg(150, 2000), 0.15);
+    tre.v = lerp(tre.v, bandAvg(2000, 12000), 0.15);
+    energy.v = lerp(energy.v, (bass.v * 1.2 + mid.v + tre.v * 0.8) / 3, 0.15);
+    // beat: instant bass vs ~1s rolling average
+    const inst = bandAvg(20, 150);
+    rollAvg.v = lerp(rollAvg.v, inst, dt / 1.0);
+    if (inst > rollAvg.v * 1.3 && inst > 0.12 && t - lastBeatAt > 0.25) {
+      beat = 1; lastBeatAt = t;
+    }
+  } else {
+    // idle "breathing"
+    idleT += dt;
+    const br = 0.5 + 0.5 * Math.sin(idleT * 0.9);
+    bass.v = lerp(bass.v, 0.22 + 0.1 * Math.sin(idleT * 0.6), 0.06);
+    mid.v = lerp(mid.v, 0.28 + 0.12 * Math.sin(idleT * 0.9 + 1.7), 0.06);
+    tre.v = lerp(tre.v, 0.2 + 0.1 * Math.sin(idleT * 1.3 + 3.9), 0.06);
+    energy.v = lerp(energy.v, 0.25 + 0.12 * br, 0.06);
+  }
+
+  beat *= Math.exp(-dt * 8);           // beat flash decays fast
+  // spring for bloom scale: critically-damped-ish with overshoot
+  const target = 1 + energy.v * 0.35 + beat * 0.25;
+  const k = 90, c = 12;                // stiffness, damping (underdamped on purpose)
+  beatVel.v += (target - beatScale) * k * dt - beatVel.v * c * dt;
+  beatScale += beatVel.v * dt;
+}
+const beatVel = { v: 0 };
+let beatScale = 1;
+
+/* ============================== glow sprites ============================== */
+function makeGlowSprite(size, color, innerA) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+  gr.addColorStop(0, 'rgba(' + color + ',' + innerA + ')');
+  gr.addColorStop(0.4, 'rgba(' + color + ',' + (innerA * 0.35) + ')');
+  gr.addColorStop(1, 'rgba(' + color + ',0)');
+  g.fillStyle = gr; g.fillRect(0, 0, size, size);
+  return c;
+}
+const SPR = {
+  rose: makeGlowSprite(128, '244,172,183', 0.85),
+  blush: makeGlowSprite(128, '255,202,212', 0.85),
+  cream: makeGlowSprite(128, '255,229,217', 0.85),
+  mist: makeGlowSprite(128, '216,226,220', 0.85),
+};
+function drawGlow(sp, x, y, r, alpha) {
+  // preserve (not overwrite) globalAlpha so mode crossfades keep working
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * alpha;
+  ctx.drawImage(sp, x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = prev;
+}
+
+/* ============================== background ============================== */
+function drawBackground(t) {
+  const drift = t / 40 * TAU;
+  const cx = W * (0.5 + 0.3 * Math.cos(drift));
+  const cy = H * (0.45 + 0.25 * Math.sin(drift * 0.7));
+  const r = Math.max(W, H) * 0.95;
+  const g = bg.createRadialGradient(cx, cy, 0, cx, cy, r);
+  g.addColorStop(0, '#ffe5d9');
+  g.addColorStop(0.5, '#ffcad4');
+  g.addColorStop(1, '#d8e2dc');
+  bg.fillStyle = g; bg.fillRect(0, 0, W, H);
+}
+
+/* ============================== mode 1: bloom ============================== */
+const BLOOM_N = 48;
+function renderBloom(t) {
+  const cx = W / 2, cy = H / 2;
+  const base = Math.min(W, H) * (0.16 + 0.05 * Math.sin(t * 0.5));
+  const R = base * beatScale;
+
+  // 3 blurred rings pulsing with bass (pre-rendered glow sprites)
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    const ph = t * 0.6 + i * 2.1;
+    const rr = base * (1.35 + i * 0.42) + Math.sin(ph) * 18 + bass.v * 90;
+    drawGlow(i === 0 ? SPR.blush : i === 1 ? SPR.cream : SPR.mist,
+      cx + Math.cos(ph * 0.7) * 30, cy + Math.sin(ph * 0.5) * 30, rr, 0.10 + bass.v * 0.14);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  const rot = t * (REDUCED ? 0.048 : 0.12) + energy.v * 0.6;
+  const live = analyser && sourceNode;
+  const binN = live ? freqData.length : 1024;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  for (let i = 0; i < BLOOM_N; i++) {
+    const side = i < BLOOM_N / 2 ? i : BLOOM_N - 1 - i;   // mirrored symmetry
+    const bin = Math.floor(side / (BLOOM_N / 2) * (binN * 0.5));
+    const amp = live ? freqData[bin] / 255 : energy.v;
+    const ang = i / BLOOM_N * TAU;
+    const len = R * (0.55 + amp * 1.25);
+    const w = R * 0.16 * (0.7 + 0.5 * (1 - side / (BLOOM_N / 2)));
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    // petal: quadratic leaf from center outward
+    const tipX = ca * len, tipY = sa * len;
+    const px = -sa, py = ca; // perpendicular
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(px * w, py * w, tipX, tipY);
+    ctx.quadraticCurveTo(-px * w, -py * w, 0, 0);
+    ctx.closePath();
+    const e = clamp(amp * 0.9 + energy.v * 0.3, 0, 1);
+    ctx.fillStyle = energyColor(e, 0.34);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // halo core
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(SPR.cream, cx, cy, R * 0.7 * beatScale, 0.35);
+  drawGlow(SPR.rose, cx, cy, R * 0.35, 0.30);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ============================== mode 2: silk ============================== */
+const RIBBONS = 5;
+const SILK_COLS = [ROSE, BLUSH, CREAM, MIST, ROSE];
+function renderSilk(t) {
+  const ampBase = Math.min(H, 700) * 0.085 * (0.6 + mid.v * 1.6 + bass.v * 0.8);
+  const speed = 0.35 + tre.v * 1.6;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let r = 0; r < RIBBONS; r++) {
+    const yBase = H * (0.22 + 0.14 * r);
+    const band = r === 0 ? bass.v : r === 1 ? mid.v : r === 2 ? tre.v : energy.v * (r - 1.4);
+    const amp = ampBase * (0.5 + clamp(band, 0, 1) * 1.3);
+    const col = SILK_COLS[r];
+    ctx.beginPath();
+    const step = Math.max(14, W / 70);
+    for (let x = -step; x <= W + step; x += step) {
+      const n = noise2(x * 0.0016 + t * speed * 0.24 + r * 13.7, t * 0.22 + r * 7.3);
+      const y = yBase + n * amp + Math.sin(x * 0.002 + t * (0.5 + r * 0.13)) * amp * 0.45;
+      x === -step ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = lerpColor(col, CREAM, 0.25, 0.16 + 0.1 * Math.sin(t + r));
+    ctx.lineWidth = 46 - r * 6;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.strokeStyle = lerpColor(col, BLUSH, 0.4, 0.22);
+    ctx.lineWidth = 12 - r;
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ============================== mode 3: drift ============================== */
+let particles = [];
+function initParticles() {
+  const n = Math.round(400 * (SMALL_SCREEN.matches ? 0.5 : 1) * (REDUCED ? 0.4 : 1));
+  particles = [];
+  for (let i = 0; i < n; i++) particles.push(newParticle(true));
+}
+function newParticle(anywhere) {
+  return {
+    x: Math.random() * W,
+    y: anywhere ? Math.random() * H : H * 0.7 + Math.random() * H * 0.3,
+    z: 0.25 + Math.random() * 0.75,          // depth 0..1
+    vx: (Math.random() - 0.5) * 6,
+    vy: -(8 + Math.random() * 26),
+    seed: Math.random() * 100,
+    col: Math.random() < 0.5 ? SPR.rose : Math.random() < 0.5 ? SPR.blush : SPR.cream,
+  };
+}
+let burstCd = 0;
+function renderDrift(t, dt) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of particles) {
+    p.x += (p.vx * (0.4 + p.z) + noise2(p.x * 0.004 + t * 0.3, p.seed) * 22) * dt;
+    p.y += p.vy * (0.4 + energy.v) * (0.5 + p.z) * dt;
+    if (p.y < -30 || p.x < -30 || p.x > W + 30) Object.assign(p, newParticle(false));
+  }
+  // beat bursts from center
+  burstCd -= dt;
+  if (beat > 0.5 && burstCd <= 0 && bursts.length < 400) {
+    burstCd = 0.18;
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * TAU, sp = 60 + Math.random() * 160;
+      bursts.push({ x: W/2, y: H/2, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp,
+        life: 1, z: 0.3 + Math.random() * 0.7,
+        col: Math.random() < 0.5 ? SPR.blush : SPR.rose });
+    }
+  }
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    b.x += (b.vx + noise2(b.x * 0.005, t) * 30) * dt;
+    b.y += (b.vy + noise2(b.y * 0.005, t + 9) * 30) * dt;
+    b.vx *= Math.exp(-dt * 1.8); b.vy *= Math.exp(-dt * 1.8);
+    b.life -= dt * 0.5;
+    if (b.life <= 0) { bursts[i] = bursts[bursts.length - 1]; bursts.pop(); continue; }
+    const r = (6 + b.z * 26) * (0.5 + b.life * 0.5);
+    drawGlow(b.col, b.x, b.y, r, 0.30 * b.life);
+  }
+  // ambient bokeh, size follows treble
+  for (const p of particles) {
+    const r = (4 + p.z * 22) * (0.7 + tre.v * 0.9);
+    drawGlow(p.col, p.x, p.y, r, 0.14 + p.z * 0.14);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+const bursts = [];
+
+/* ============================== mode 4: pillars ============================== */
+const PILLARS = 64;
+const peakVals = new Float32Array(PILLARS);
+const peaks = new Float32Array(PILLARS);
+function renderPillars(t) {
+  const n = PILLARS;
+  const bw = Math.min(26, W / n * 0.5);
+  const gap = (W - n * bw) / (n + 1);
+  const baseY = H * 0.72;
+  const maxH = H * 0.42;
+  const live = analyser && sourceNode;
+  const binN = live ? freqData.length : 1024;
+  for (let i = 0; i < n; i++) {
+    const f = i / (n - 1);
+    const bin = Math.floor(Math.pow(i / n, 1.35) * (binN * 0.72));
+    const amp = live ? freqData[bin] / 255 : energy.v * (0.4 + 0.6 * Math.sin(t * 2 + i));
+    const h = maxH * (0.06 + amp * 0.94) * beatScale * 0.9;
+    const x = gap + i * (bw + gap);
+    const col = lerpColor(MIST, ROSE, f, 0.75);
+
+    // falling peak cap
+    peaks[i] = Math.max(peaks[i] - 60 * dtGlobal * (0.4 + peaks[i] * 0.02), h);
+    const py = baseY - peaks[i];
+
+    // glow behind
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(f < 0.5 ? SPR.blush : SPR.rose, x + bw/2, baseY - h/2, bw * 2.4, 0.10 + amp * 0.16);
+    ctx.globalCompositeOperation = 'source-over';
+
+    // capsule body
+    const r = bw / 2;
+    roundRect(x, baseY - h, bw, h + r, r);
+    ctx.fillStyle = col; ctx.fill();
+
+    // soft reflection
+    ctx.save();
+    ctx.globalAlpha *= 0.16;
+    ctx.translate(0, baseY * 2);
+    ctx.scale(1, -1);
+    roundRect(x, baseY - h, bw, Math.min(h, 70), r);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.restore();
+
+    // peak cap
+    roundRect(x, py - 5, bw, 5, 2.5);
+    ctx.fillStyle = lerpColor(ROSE, MAUVE, 0.25, 0.8);
+    ctx.fill();
+  }
+  // floor line
+  ctx.strokeStyle = 'rgba(157,129,137,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, baseY + 1); ctx.lineTo(W, baseY + 1); ctx.stroke();
+}
+function roundRect(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* ============================== trails ============================== */
+function fadeLayer(alpha) {
+  // repaint a low-alpha slice of the current background gradient for soft trails
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, 'rgba(216,226,220,' + alpha + ')');
+  g.addColorStop(0.5, 'rgba(255,229,217,' + alpha + ')');
+  g.addColorStop(1, 'rgba(255,202,212,' + alpha + ')');
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/* ============================== transitions ============================== */
+let curMode = 0, prevMode = -1, transT = 1;
+const MODES = [renderBloom, renderSilk, renderDrift, renderPillars];
+const MODE_NAMES = ['Bloom', 'Silk', 'Drift', 'Pillars'];
+function setMode(m) {
+  if (m === curMode) return;
+  prevMode = curMode; curMode = m; transT = 0;
+  modeLabel.textContent = MODE_NAMES[m];
+  document.querySelectorAll('.mode-btn').forEach(b =>
+    b.classList.toggle('active', +b.dataset.mode === m));
+}
+function renderModes(t, dt) {
+  transT = Math.min(1, transT + dt / 0.6);
+  const k = transT * transT * (3 - 2 * transT); // smoothstep
+  if (prevMode >= 0 && transT < 1) {
+    ctx.globalAlpha = 1 - k;
+    MODES[prevMode](t, dt);
+    ctx.globalAlpha = 1;
+    ctx.globalAlpha = k;
+    MODES[curMode](t, dt);
+    ctx.globalAlpha = 1;
+  } else {
+    prevMode = -1;
+    MODES[curMode](t, dt);
+  }
+}
+
+/* ============================== main loop ============================== */
+let lastNow = performance.now(), dtGlobal = 1 / 60, running = true;
+function frame(now) {
+  if (!running) return;
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - lastNow) / 1000, 0.05);
+  lastNow = now;
+  dtGlobal = dt;
+  const t = now / 1000;
+
+  analyse(dt, t);
+  drawBackground(t);
+  fadeLayer(0.12);
+  renderModes(t, dt);
+  tickGrain(dt);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    running = false;
+  } else {
+    running = true; lastNow = performance.now();
+    requestAnimationFrame(frame);
+  }
+});
+
+/* ============================== UI ============================== */
+function setPlaying(p) {
+  if (p) {
+    playIcon.style.display = 'none';
+    pauseIcon.style.display = 'block';
+  } else {
+    playIcon.style.display = 'block';
+    pauseIcon.style.display = 'none';
+  }
+}
+function togglePlay() {
+  ensureCtx();
+  if (srcMode === 'upload') {
+    if (audioEl.paused) { audioEl.play().then(() => setPlaying(true)); }
+    else { audioEl.pause(); setPlaying(false); }
+  } else if (srcMode === 'mic') {
+    if (micStream) {
+      const track = micStream.getAudioTracks()[0];
+      if (track) track.enabled = !track.enabled;
+      setPlaying(track && track.enabled);
+    }
+  } else {
+    if (demoTimer) {
+      // fade the demo tail instead of cutting it
+      if (demoGain) demoGain.gain.setTargetAtTime(0, actx.currentTime, 0.06);
+      stopDemoLoop();
+      setPlaying(false);
+    } else { hideWelcome(); startDemo(); }
+  }
+}
+playBtn.addEventListener('click', togglePlay);
+$('srcDemo').addEventListener('click', () => switchSource('demo'));
+$('srcUpload').addEventListener('click', () => switchSource('upload'));
+$('srcMic').addEventListener('click', () => switchSource('mic'));
+$('ctaDemo').addEventListener('click', () => { hideWelcome(); startDemo(); });
+$('ctaUpload').addEventListener('click', () => { hideWelcome(); pickFile(); });
+fileInput.addEventListener('change', () => { hideWelcome(); if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+function hideWelcome() { welcome.classList.add('hidden'); }
+
+seek.addEventListener('input', () => {
+  if (srcMode !== 'upload' || !audioEl.duration) return;
+  audioEl.currentTime = (seek.value / 1000) * audioEl.duration;
+});
+volume.addEventListener('input', () => {
+  desiredVolume = volume.value / 100;
+  if (masterGain) masterGain.gain.setTargetAtTime(desiredVolume, actx.currentTime, 0.02);
+  volume.style.setProperty('--fill', volume.value + '%');
+});
+volume.style.setProperty('--fill', '80%');
+
+/* toast */
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  toasts.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 350);
+  }, 3400);
+}
+
+/* fullscreen */
+function toggleFs() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+$('fsBtn').addEventListener('click', toggleFs);
+
+/* mode buttons */
+document.querySelectorAll('.mode-btn').forEach(b =>
+  b.addEventListener('click', () => setMode(+b.dataset.mode)));
+
+/* keyboard */
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  switch (e.code) {
+    case 'Space': e.preventDefault(); togglePlay(); break;
+    case 'Digit1': setMode(0); break;
+    case 'Digit2': setMode(1); break;
+    case 'Digit3': setMode(2); break;
+    case 'Digit4': setMode(3); break;
+    case 'KeyF': toggleFs(); break;
+    case 'KeyM': volume.value = volume.value > 0 ? 0 : 80; volume.dispatchEvent(new Event('input')); break;
+    case 'ArrowLeft': if (srcMode === 'upload') audioEl.currentTime = Math.max(0, audioEl.currentTime - 5); break;
+    case 'ArrowRight': if (srcMode === 'upload') audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 5); break;
+    case 'ArrowUp': e.preventDefault(); volume.value = Math.min(100, +volume.value + 5); volume.dispatchEvent(new Event('input')); break;
+    case 'ArrowDown': e.preventDefault(); volume.value = Math.max(0, volume.value - 5); volume.dispatchEvent(new Event('input')); break;
+  }
+});
+
+/* drag & drop */
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; dropOverlay.classList.add('on'); });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('dragleave', e => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; dropOverlay.classList.remove('on'); } });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0; dropOverlay.classList.remove('on');
+  hideWelcome();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+/* idle cursor / UI fade */
+let idleTimer = null;
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add('idle'), 3000);
+}
+['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(ev =>
+  window.addEventListener(ev, wake, { passive: true }));
+wake();
+
+/* seek bar updates */
+setInterval(() => {
+  if (srcMode === 'upload' && audioEl.duration) {
+    if (!seekSeeking) {
+      const frac = audioEl.currentTime / audioEl.duration;
+      seek.value = Math.round(frac * 1000);
+      seek.style.setProperty('--fill', (frac * 100) + '%');
+    }
+  }
+}, 250);
+let seekSeeking = false;
+seek.addEventListener('pointerdown', () => seekSeeking = true);
+window.addEventListener('pointerup', () => seekSeeking = false);
+
+/* object URL cleanup */
+window.addEventListener('pagehide', () => {
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  if (micStream) micStream.getTracks().forEach(tr => tr.stop());
+});
+
+/* ============================== go ============================== */
+resize();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
