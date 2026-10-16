@@ -42,6 +42,7 @@ export default function TerminalPanel() {
 
     const ws = new WebSocket(terminalWsUrl());
     let alive = true;
+    let disposed = false;
 
     ws.onopen = () => {
       ws.send(JSON.stringify({ type: 'start', workspace, cols: term.cols, rows: term.rows }));
@@ -73,6 +74,7 @@ export default function TerminalPanel() {
     });
 
     const resize = () => {
+      if (disposed || !host.clientWidth || !host.clientHeight) return;
       try {
         fit.fit();
       } catch {
@@ -87,6 +89,7 @@ export default function TerminalPanel() {
     const timer = window.setTimeout(resize, 120);
 
     return () => {
+      disposed = true;
       alive = false;
       window.clearTimeout(timer);
       observer.disconnect();
