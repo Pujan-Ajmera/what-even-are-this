@@ -153,4 +153,8 @@ pre {
   .animate-pulse {
     animation: none !important;
   }
+  .animate-spin-slow,
+  .animate-pop-in {
+    animation: none !important;
+  }
 }
