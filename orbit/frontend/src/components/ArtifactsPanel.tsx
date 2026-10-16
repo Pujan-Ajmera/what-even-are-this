@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { Pencil, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 import { useStore } from '../store/useStore';
 import Markdown from './Markdown';
@@ -41,7 +42,7 @@ export default function ArtifactsPanel() {
   }, [current?.name, current?.content, editing]);
 
   if (!activeSessionId) {
-    return <div className="grid h-full place-items-center text-xs text-ink-400">Select a session to see its plan and artifacts.</div>;
+    return <div className="grid h-full place-items-center text-xs text-muted">Select a session to see its plan and artifacts.</div>;
   }
 
   const save = async () => {
@@ -60,13 +61,15 @@ export default function ArtifactsPanel() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-ink-850">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-700 px-2 py-1.5">
-        {artifacts.length === 0 && <span className="text-[11px] text-ink-400">No artifacts yet. Start a run to generate them.</span>}
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2">
+        {artifacts.length === 0 && <span className="text-2xs text-muted">No artifacts yet. Start a run to generate them.</span>}
         {artifacts.map((artifact) => (
           <button
             key={artifact.name}
-            className={`chip ${current?.name === artifact.name ? 'border-accent-dim text-ink-100' : ''}`}
+            className={`pill outline-none transition-colors ${
+              current?.name === artifact.name ? 'bg-accent/18 text-fg' : 'bg-raised text-muted hover:text-fg'
+            }`}
             onClick={() => {
               setEditing(false);
               setSelected(artifact.name);
@@ -76,28 +79,30 @@ export default function ArtifactsPanel() {
             {artifact.name.replace(/\.md$/, '')}
           </button>
         ))}
-        <div className="ml-auto flex gap-1">
-          <button className="btn btn-ghost px-1.5 py-0.5 text-[11px]" onClick={() => void loadArtifacts()} title="Reload artifacts">
-            refresh
+        <div className="ml-auto flex items-center gap-0.5">
+          <button className="icon-btn" onClick={() => void loadArtifacts()} title="Reload artifacts">
+            <RefreshCw size={16} strokeWidth={1.5} />
           </button>
           {current && !editing && (
-            <button className="btn btn-ghost px-1.5 py-0.5 text-[11px]" onClick={() => setEditing(true)}>
-              edit
-            </button>
+            <>
+              <button className="icon-btn" onClick={() => setEditing(true)} title="Edit this artifact">
+                <Pencil size={16} strokeWidth={1.5} />
+              </button>
+            </>
           )}
           {editing && (
             <>
-              <button className="btn btn-primary px-1.5 py-0.5 text-[11px]" disabled={busy} onClick={() => void save()}>
-                save
+              <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>
+                Save
               </button>
               <button
-                className="btn btn-ghost px-1.5 py-0.5 text-[11px]"
+                className="btn btn-ghost"
                 onClick={() => {
                   setEditing(false);
                   setDraft(current?.content ?? '');
                 }}
               >
-                cancel
+                Cancel
               </button>
             </>
           )}
@@ -105,23 +110,25 @@ export default function ArtifactsPanel() {
       </div>
 
       {tasks.length > 0 && (
-        <div className="border-b border-ink-700 px-3 py-2">
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-ink-400">Progress</div>
+        <div className="border-b border-line px-3 py-3">
+          <div className="mb-1.5 text-2xs font-medium text-muted">Progress</div>
           <TaskList tasks={tasks} />
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-auto px-3 py-2">
-        {!current && <p className="text-xs text-ink-400">Nothing selected.</p>}
+      <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+        {!current && <p className="text-xs text-muted">Nothing selected.</p>}
         {current && editing ? (
           <textarea
-            className="input mono h-full min-h-[300px] w-full resize-none"
+            className="h-full min-h-[300px] w-full resize-none rounded-md bg-raised p-3 font-mono text-xs leading-[1.55] text-fg outline-none focus:ring-1 focus:ring-accent"
             value={draft}
             spellCheck={false}
             onChange={(e) => setDraft(e.target.value)}
           />
         ) : current ? (
-          <Markdown text={current.content} />
+          <div className="max-w-[80ch]">
+            <Markdown text={current.content} />
+          </div>
         ) : null}
       </div>
     </div>

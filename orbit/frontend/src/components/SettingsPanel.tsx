@@ -4,9 +4,21 @@
  */
 
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { api } from '../api/client';
 import { useStore } from '../store/useStore';
 import type { Settings } from '../types';
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <div className="mb-1.5 text-xs font-medium text-fg">{label}</div>
+      {children}
+      {hint && <p className="mt-1 text-2xs text-muted">{hint}</p>}
+    </label>
+  );
+}
 
 export default function SettingsPanel() {
   const settings = useStore((s) => s.settings);
@@ -36,50 +48,57 @@ export default function SettingsPanel() {
     patch({ disabled_tools: [...disabled] });
   };
 
+  const tabClass = (active: boolean) =>
+    `h-9 rounded-none px-3 text-xs font-medium outline-none transition-colors duration-150 ${
+      active ? 'bg-panel text-fg shadow-[inset_0_2px_0_0_var(--accent)]' : 'text-muted hover:text-fg'
+    }`;
+
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setSettingsOpen(false)}>
-      <div className="card flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center border-b border-ink-600">
-          <button className={`tab ${tab === 'agent' ? 'tab-active' : ''}`} onClick={() => setTab('agent')}>
+    <div className="fixed inset-0 z-40 grid place-items-center bg-black/40 p-4 backdrop-blur-[2px]" onClick={() => setSettingsOpen(false)}>
+      <div
+        className="animate-pop-in flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-panel bg-raised shadow-popover"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label="Settings"
+      >
+        <div className="flex items-center gap-0.5 border-b border-line bg-panel pr-2">
+          <button className={tabClass(tab === 'agent')} onClick={() => setTab('agent')}>
             Agent
           </button>
-          <button className={`tab ${tab === 'tools' ? 'tab-active' : ''}`} onClick={() => setTab('tools')}>
+          <button className={tabClass(tab === 'tools')} onClick={() => setTab('tools')}>
             Tools ({tools.filter((t) => t.enabled).length}/{tools.length})
           </button>
-          <button className={`tab ${tab === 'safety' ? 'tab-active' : ''}`} onClick={() => setTab('safety')}>
+          <button className={tabClass(tab === 'safety')} onClick={() => setTab('safety')}>
             Safety
           </button>
-          <button className="btn btn-ghost ml-auto mr-2" onClick={() => setSettingsOpen(false)}>
-            Close
+          <button className="icon-btn ml-auto" onClick={() => setSettingsOpen(false)} title="Close">
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto p-4">
-          {!draft && <p className="text-xs text-ink-400">Loading settings...</p>}
+          {!draft && <p className="text-xs text-muted">Loading settings...</p>}
 
           {draft && tab === 'agent' && (
-            <div className="space-y-4">
-              <label className="block">
-                <div className="mb-1 flex items-center justify-between text-xs text-ink-200">
-                  <span>Temperature</span>
-                  <span className="text-ink-400">{draft.temperature.toFixed(2)}</span>
+            <div className="space-y-5">
+              <Field label="Temperature" hint="Lower is more deterministic. 0.1-0.3 suits small coding models.">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={draft.temperature}
+                    onChange={(e) => patch({ temperature: Number(e.target.value) })}
+                    className="w-full accent-accent"
+                  />
+                  <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted">{draft.temperature.toFixed(2)}</span>
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={draft.temperature}
-                  onChange={(e) => patch({ temperature: Number(e.target.value) })}
-                  className="w-full accent-accent"
-                />
-                <p className="mt-1 text-[11px] text-ink-400">Lower is more deterministic. 0.1-0.3 suits small coding models.</p>
-              </label>
+              </Field>
 
-              <label className="block">
-                <div className="mb-1 text-xs text-ink-200">Context window (num_ctx)</div>
+              <Field label="Context window (num_ctx)" hint="Ollama's context size. Small models do better with 4096-8192. Applied to new sessions.">
                 <input
-                  className="input w-full"
+                  className="input max-w-[160px]"
                   type="number"
                   min={1024}
                   max={131072}
@@ -87,40 +106,45 @@ export default function SettingsPanel() {
                   value={draft.num_ctx}
                   onChange={(e) => patch({ num_ctx: Number(e.target.value) || 1024 })}
                 />
-                <p className="mt-1 text-[11px] text-ink-400">
-                  Ollama's context size. Small models do better with 4096-8192. Applied to new sessions.
-                </p>
-              </label>
+              </Field>
 
-              <label className="block">
-                <div className="mb-1 text-xs text-ink-200">Max steps per run</div>
+              <Field label="Max steps per run" hint="Hard cap on agent iterations before it stops and reports.">
                 <input
-                  className="input w-full"
+                  className="input max-w-[160px]"
                   type="number"
                   min={1}
                   max={200}
                   value={draft.max_steps}
                   onChange={(e) => patch({ max_steps: Number(e.target.value) || 1 })}
                 />
-                <p className="mt-1 text-[11px] text-ink-400">Hard cap on agent iterations before it stops and reports.</p>
-              </label>
+              </Field>
 
-              <label className="block">
-                <div className="mb-1 text-xs text-ink-200">Extra system prompt</div>
+              <Field label="Extra system prompt">
                 <textarea
-                  className="input h-28 w-full resize-none font-mono"
+                  className="h-28 w-full resize-none rounded-md border border-line bg-app p-2.5 font-mono text-xs leading-[1.55] text-fg outline-none placeholder:text-faint focus:border-accent focus:shadow-[var(--glow-accent)]"
                   value={draft.system_prompt_extra}
                   spellCheck={false}
                   placeholder="Project rules the agent should always follow, e.g. 'Use tabs, prefer pathlib.'"
                   onChange={(e) => patch({ system_prompt_extra: e.target.value })}
                 />
-              </label>
+              </Field>
 
               {health && (
-                <div className="rounded border border-ink-600 bg-ink-850 p-2 text-[11px] text-ink-300">
-                  <div>Ollama: {health.ollama_host} {health.ollama_online ? '(online)' : '(offline)'}</div>
-                  <div>Default model: <span className="mono">{health.default_model}</span></div>
-                  <div>Terminal: {health.terminal_backend} - Browser: {health.browser_available ? 'yes' : 'no'} - Web search: {health.web_search_available ? 'yes' : 'no'}</div>
+                <div className="space-y-1 rounded-md bg-app p-3 text-2xs text-muted">
+                  <div>
+                    Ollama <span className="font-mono text-fg">{health.ollama_host}</span>{' '}
+                    {health.ollama_online ? 'online' : 'offline'}
+                  </div>
+                  <div>
+                    Default model <span className="font-mono text-fg">{health.default_model}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+                    <span>
+                      Terminal <span className="font-mono text-fg">{health.terminal_backend}</span>
+                    </span>
+                    <span>Browser {health.browser_available ? 'available' : 'unavailable'}</span>
+                    <span>Web search {health.web_search_available ? 'available' : 'unavailable'}</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -128,21 +152,24 @@ export default function SettingsPanel() {
 
           {draft && tab === 'tools' && (
             <div>
-              <p className="mb-2 text-[11px] text-ink-400">
-                Turn tools off to keep them out of the model's tool list. Disabling speeds up small models.
-              </p>
-              <ul className="divide-y divide-ink-700">
+              <p className="mb-3 text-2xs text-muted">Turn tools off to keep them out of the model's tool list. Disabling speeds up small models.</p>
+              <ul className="divide-y divide-line">
                 {tools.map((tool) => {
                   const enabled = !draft.disabled_tools.includes(tool.name);
                   return (
-                    <li key={tool.name} className="flex items-start gap-3 py-2">
-                      <input type="checkbox" className="mt-1 accent-accent" checked={enabled} onChange={(e) => toggleTool(tool.name, e.target.checked)} />
+                    <li key={tool.name} className="flex items-start gap-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-3.5 w-3.5 accent-accent"
+                        checked={enabled}
+                        onChange={(e) => toggleTool(tool.name, e.target.checked)}
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="mono text-[12px] text-ink-100">{tool.name}</span>
-                          {tool.mutating && <span className="chip border-amber-800 text-warn">writes</span>}
+                          <span className="font-mono text-xs text-fg">{tool.name}</span>
+                          {tool.mutating && <span className="pill bg-warn/15 text-warn">writes</span>}
                         </div>
-                        <div className="text-[11px] text-ink-400">{tool.description}</div>
+                        <div className="text-2xs text-muted">{tool.description}</div>
                       </div>
                     </li>
                   );
@@ -152,19 +179,19 @@ export default function SettingsPanel() {
           )}
 
           {tab === 'safety' && (
-            <div className="space-y-3 text-[12px] text-ink-200">
-              <p className="text-ink-400">
-                These rules come from <span className="mono">config.yaml</span>. Commands matching the hard blocklist are
-                refused in every approval mode - they cannot be approved, even by you.
+            <div className="space-y-4 text-xs text-fg">
+              <p className="text-muted">
+                These rules come from <span className="font-mono">config.yaml</span>. Commands matching the hard blocklist are refused in every
+                approval mode - they cannot be approved, even by you.
               </p>
-              {!safety && <p className="text-ink-400">Loading safety rules...</p>}
+              {!safety && <p className="text-muted">Loading safety rules...</p>}
               {safety && (
                 <>
                   <div>
-                    <div className="mb-1 text-[11px] uppercase tracking-wider text-ink-400">Never allowed ({safety.hard_blocked_patterns?.length ?? 0})</div>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="mb-1.5 text-2xs font-medium text-muted">Never allowed ({safety.hard_blocked_patterns?.length ?? 0})</div>
+                    <div className="flex flex-wrap gap-1.5">
                       {(safety.hard_blocked_patterns || []).map((p: string) => (
-                        <span key={p} className="mono chip border-red-900 text-red-200">
+                        <span key={p} className="pill bg-del/15 font-mono text-del">
                           {p}
                         </span>
                       ))}
@@ -173,10 +200,10 @@ export default function SettingsPanel() {
                   {['blocked_commands', 'deny_commands', 'allow_commands'].map((key) =>
                     safety[key] && safety[key].length ? (
                       <div key={key}>
-                        <div className="mb-1 text-[11px] uppercase tracking-wider text-ink-400">{key.replace(/_/g, ' ')}</div>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="mb-1.5 text-2xs font-medium text-muted">{key.replace(/_/g, ' ')}</div>
+                        <div className="flex flex-wrap gap-1.5">
                           {safety[key].map((p: string) => (
-                            <span key={p} className="mono chip">
+                            <span key={p} className="chip font-mono">
                               {p}
                             </span>
                           ))}
@@ -184,15 +211,15 @@ export default function SettingsPanel() {
                       </div>
                     ) : null,
                   )}
-                  <p className="text-[11px] text-ink-400">{safety.edge}</p>
+                  <p className="text-2xs text-muted">{safety.edge}</p>
                 </>
               )}
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2 border-t border-ink-600 px-4 py-2">
-          <span className="text-[11px] text-ink-400">Saved settings apply to new sessions; agent tuning is read at run start.</span>
+        <div className="flex items-center gap-2 border-t border-line px-4 py-2.5">
+          <span className="text-2xs text-muted">Saved settings apply to new sessions; agent tuning is read at run start.</span>
           <button className="btn btn-ghost ml-auto" onClick={() => setDraft(settings)} disabled={!draft}>
             Reset
           </button>

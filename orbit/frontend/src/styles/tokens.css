@@ -1,0 +1,94 @@
+/**
+ * Orbit design tokens.
+ *
+ * Every colour, radius, shadow and motion value the app uses lives here. Themes
+ * are switched with `data-theme` on <html>. Each colour is declared twice: once
+ * as the hex name from the spec (for direct use in CSS) and once as an RGB
+ * channel triplet so Tailwind's `/opacity` modifiers keep working.
+ */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0e1020;
+  --panel: #141733;
+  --raised: #1c2044;
+  --line: #2a2f58;
+  --text: #e7e9f6;
+  --muted: #8e94bc;
+  --faint: #5c6290;
+  --accent: #7c5cff;
+
+  --aurora-a: #3de0c5;
+  --aurora-b: #8b6cff;
+  --aurora-c: #ff6bc1;
+  --agent-grad: linear-gradient(90deg, var(--aurora-a), var(--aurora-b), var(--aurora-c));
+
+  --add: #5bd99a;
+  --del: #ff6b80;
+  --warn: #ffc561;
+  --info: #6cb6ff;
+
+  --bg-rgb: 14 16 32;
+  --panel-rgb: 20 23 51;
+  --raised-rgb: 28 32 68;
+  --line-rgb: 42 47 88;
+  --text-rgb: 231 233 246;
+  --muted-rgb: 142 148 188;
+  --faint-rgb: 92 98 144;
+  --accent-rgb: 124 92 255;
+  --aurora-a-rgb: 61 224 197;
+  --aurora-b-rgb: 139 108 255;
+  --aurora-c-rgb: 255 107 193;
+  --add-rgb: 91 217 154;
+  --del-rgb: 255 107 128;
+  --warn-rgb: 255 197 97;
+  --info-rgb: 108 182 255;
+
+  --shadow-popover: 0 16px 40px -12px rgb(2 3 12 / 0.7), 0 2px 10px -2px rgb(2 3 12 / 0.5);
+  --glow-accent: 0 0 0 3px rgb(var(--accent-rgb) / 0.25);
+  --stage: #0a0c1a;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f6f6fb;
+  --panel: #ffffff;
+  --raised: #ecedf8;
+  --line: #d9dbee;
+  --text: #171a36;
+  --muted: #5b6190;
+  --faint: #8a8fb5;
+  --accent: #6b4dff;
+
+  --aurora-a: #12b8a0;
+  --aurora-b: #6b4dff;
+  --aurora-c: #e0409f;
+
+  --add: #1f9d63;
+  --del: #d93a55;
+  --warn: #b7791f;
+  --info: #2b7fd1;
+
+  --bg-rgb: 246 246 251;
+  --panel-rgb: 255 255 255;
+  --raised-rgb: 236 237 248;
+  --line-rgb: 217 219 238;
+  --text-rgb: 23 26 54;
+  --muted-rgb: 91 97 144;
+  --faint-rgb: 138 143 181;
+  --accent-rgb: 107 77 255;
+  --aurora-a-rgb: 18 184 160;
+  --aurora-b-rgb: 107 77 255;
+  --aurora-c-rgb: 224 64 159;
+  --add-rgb: 31 157 99;
+  --del-rgb: 217 58 85;
+  --warn-rgb: 183 121 31;
+  --info-rgb: 43 127 209;
+
+  --shadow-popover: 0 16px 40px -14px rgb(23 26 54 / 0.28), 0 2px 8px -2px rgb(23 26 54 / 0.14);
+  --glow-accent: 0 0 0 3px rgb(var(--accent-rgb) / 0.22);
+  --stage: #f0f0f8;
+}

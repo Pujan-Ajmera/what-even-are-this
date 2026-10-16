@@ -10,9 +10,17 @@ import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
 import htmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
 import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
 
+// Self-hosted fonts - bundled locally, no network access required.
+import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/jetbrains-mono';
+
 import './index.css';
 import { defineThemes } from './monaco/themes';
+import { applyTheme, initialTheme } from './theme';
 import App from './App';
+
+applyTheme(initialTheme());
 
 declare global {
   interface Window {

@@ -3,6 +3,7 @@
  * history and the preview frame.
  */
 
+import { ChevronDown } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import type { BottomTab } from '../types';
 import TerminalPanel from './TerminalPanel';
@@ -26,20 +27,24 @@ export default function BottomPanel() {
   const changeCount = changes?.files?.length ?? 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col border-t border-ink-700 bg-ink-850">
-      <div className="flex items-center border-b border-ink-700">
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <div className="flex items-center gap-0.5 border-b border-line">
         {TABS.map((tab) => (
-          <button key={tab.id} className={`tab ${bottomTab === tab.id ? 'tab-active' : ''}`} onClick={() => setBottomTab(tab.id)}>
+          <button
+            key={tab.id}
+            role="tab"
+            aria-selected={bottomTab === tab.id}
+            className={`flex h-8 items-center gap-1.5 rounded-none px-3 text-xs font-medium outline-none transition-colors duration-150 ${
+              bottomTab === tab.id ? 'bg-app text-fg shadow-[inset_0_2px_0_0_var(--accent)]' : 'text-muted hover:text-fg'
+            }`}
+            onClick={() => setBottomTab(tab.id)}
+          >
             {tab.label}
-            {tab.id === 'changes' && changeCount > 0 && <span className="chip px-1.5 py-0">{changeCount}</span>}
+            {tab.id === 'changes' && changeCount > 0 && <span className="pill bg-raised text-muted">{changeCount}</span>}
           </button>
         ))}
-        <button
-          className="ml-auto px-2 py-1 text-[11px] text-ink-400 hover:text-ink-100"
-          onClick={() => setBottomVisible(false)}
-          title="Hide this panel"
-        >
-          hide
+        <button className="icon-btn ml-auto mr-2" onClick={() => setBottomVisible(false)} title="Hide this panel">
+          <ChevronDown size={16} strokeWidth={1.5} />
         </button>
       </div>
       <div className="min-h-0 flex-1">

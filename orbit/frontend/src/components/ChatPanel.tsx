@@ -1,9 +1,11 @@
 /**
- * The chat / transcript panel: assistant output, tool activity, approvals,
- * questions, plans and the goal composer.
+ * The agent panel: assistant output, the step timeline, approvals, questions,
+ * plans and the goal composer. This is the hero of the app.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ChevronRight, Paperclip } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import Markdown from './Markdown';
 import PlanPanel from './PlanPanel';
@@ -11,6 +13,7 @@ import type { ApprovalRequest, ChatItem, Task } from '../types';
 
 type AssistantItem = Extract<ChatItem, { kind: 'assistant' }>;
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>;
+type DotTone = 'accent' | 'running' | 'ok' | 'error' | 'warn' | 'info' | 'muted';
 
 const TOOL_LABEL: Record<string, string> = {
   write_file: 'Write file',
@@ -32,24 +35,91 @@ const TOOL_LABEL: Record<string, string> = {
   read_artifact: 'Read artifact',
 };
 
+/** Tool calls and results that sit on the timeline rail. */
+function isAgentStep(item: ChatItem | undefined): boolean {
+  return item != null && item.kind !== 'user';
+}
+
+/** Which colour the step's dot takes. */
+function dotTone(item: ChatItem, pendingApprovalId: string | undefined, pendingQuestionId: string | undefined): DotTone {
+  switch (item.kind) {
+    case 'assistant':
+      return 'accent';
+    case 'tool':
+      return item.status === 'running' ? 'running' : item.status === 'error' ? 'error' : 'ok';
+    case 'info':
+      return item.tone === 'error' ? 'error' : item.tone === 'warn' ? 'warn' : 'muted';
+    case 'plan':
+      return 'info';
+    case 'question':
+      return pendingQuestionId === item.requestId ? 'warn' : 'muted';
+    case 'approval': {
+      if (pendingApprovalId === item.requestId) return 'warn';
+      if (!item.decision) return 'muted';
+      return item.decision === 'reject' ? 'error' : 'ok';
+    }
+    default:
+      return 'muted';
+  }
+}
+
 // ---------------------------------------------------------------------------
-// Small building blocks
+// Timeline
 // ---------------------------------------------------------------------------
+
+function StepDot({ tone }: { tone: DotTone }) {
+  if (tone === 'running') {
+    return (
+      <span
+        className="block h-[9px] w-[9px] animate-spin-slow rounded-full p-[2px]"
+        style={{ backgroundImage: 'var(--agent-grad)' }}
+      >
+        <span className="block h-full w-full rounded-full bg-panel" />
+      </span>
+    );
+  }
+  const color = {
+    accent: 'bg-accent',
+    ok: 'bg-add',
+    error: 'bg-del',
+    warn: 'bg-warn',
+    info: 'bg-info',
+    muted: 'bg-faint',
+  }[tone];
+  return <span className={`block h-[9px] w-[9px] rounded-full ${color}`} />;
+}
+
+function TimelineRow({ cont, tone, children }: { cont: boolean; tone: DotTone; children: ReactNode }) {
+  return (
+    <div className="relative pl-6">
+      <span className={`absolute left-[7px] w-px bg-line ${cont ? 'bottom-0 top-0' : 'top-0 h-3'}`} aria-hidden />
+      <span className="absolute left-[3px] top-[7px] z-10">
+        <StepDot tone={tone} />
+      </span>
+      {children}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Blocks
+// ---------------------------------------------------------------------------
+
 function DiffBlock({ diff }: { diff: string }) {
   const lines = useMemo(() => diff.split('\n'), [diff]);
   if (!diff.trim()) return null;
   return (
-    <pre className="mono mt-2 max-h-72 overflow-auto rounded border border-ink-600 bg-ink-900 p-2 text-[11.5px] leading-[1.5]">
+    <pre className="mt-2 max-h-72 overflow-auto rounded-md bg-app p-2.5 font-mono text-xs leading-[1.55]">
       {lines.map((line, idx) => {
         const cls = line.startsWith('+++') || line.startsWith('---')
-          ? 'text-ink-300'
+          ? 'text-faint'
           : line.startsWith('+')
-            ? 'text-ok'
+            ? 'text-add'
             : line.startsWith('-')
-              ? 'text-bad'
+              ? 'text-del'
               : line.startsWith('@@')
-                ? 'text-accent'
-                : 'text-ink-200';
+                ? 'text-info'
+                : 'text-muted';
         return (
           <div key={idx} className={cls}>
             {line || ' '}
@@ -60,62 +130,11 @@ function DiffBlock({ diff }: { diff: string }) {
   );
 }
 
-function riskChip(risk?: string) {
-  if (!risk || risk === 'safe') return null;
-  const tone = risk === 'dangerous' ? 'border-red-800 text-bad' : risk === 'edit' ? 'border-amber-800 text-warn' : 'border-ink-500 text-ink-300';
-  return <span className={`chip ${tone}`}>{risk}</span>;
-}
-
-function ToolCard({ item }: { item: ToolItem }) {
-  const [open, setOpen] = useState(false);
-  const status = item.status;
-  const dot = status === 'running' ? 'bg-warn animate-pulse' : status === 'error' ? 'bg-bad' : 'bg-ok';
-  const result = item.result as Record<string, any> | undefined;
-  const filePath = (item.args.path as string) || (result?.path as string) || '';
-  const command = (item.args.command as string) || '';
-  const summary =
-    command ||
-    filePath ||
-    (item.args.pattern as string) ||
-    (item.args.url as string) ||
-    (item.args.query as string) ||
-    '';
-
+function CodeBlock({ children }: { children: ReactNode }) {
   return (
-    <div className={`my-1 rounded-md border bg-ink-800/70 ${status === 'error' ? 'border-red-900/70' : 'border-ink-600'}`}>
-      <button className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left" onClick={() => setOpen((v) => !v)}>
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
-        <span className="shrink-0 text-[12px] font-medium text-ink-100">{TOOL_LABEL[item.tool] || item.tool}</span>
-        {result?.ok === false && <span className="chip border-red-800 text-bad">failed</span>}
-        {result?.blocked ? <span className="chip border-red-800 text-bad">blocked</span> : null}
-        {result?.rejected ? <span className="chip border-amber-800 text-warn">rejected</span> : null}
-        {summary && <span className="mono min-w-0 flex-1 truncate text-[11px] text-ink-300">{summary}</span>}
-        <span className="ml-auto shrink-0 text-[10px] text-ink-400">
-          {item.durationMs != null ? `${item.durationMs} ms` : ''}
-        </span>
-        <span className="shrink-0 text-[10px] text-ink-400">{open ? 'v' : '>'}</span>
-      </button>
-
-      {open && (
-        <div className="border-t border-ink-700 px-2.5 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-ink-400">Arguments</div>
-          <pre className="mono mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-ink-900 p-2 text-[11px] text-ink-200">
-            {JSON.stringify(item.args, null, 2)}
-          </pre>
-          {result && (
-            <>
-              <div className="mt-2 text-[10px] uppercase tracking-wider text-ink-400">Result</div>
-              {typeof result.diff === 'string' && result.diff.trim() ? (
-                <DiffBlock diff={result.diff} />
-              ) : null}
-              <pre className="mono mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-ink-900 p-2 text-[11px] text-ink-200">
-                {resultPreview(result)}
-              </pre>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+    <pre className="mt-1.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-app p-2.5 font-mono text-xs leading-[1.55] text-muted">
+      {children}
+    </pre>
   );
 }
 
@@ -132,180 +151,239 @@ function resultPreview(result: Record<string, any>): string {
   }
 }
 
+function ToolRow({ item }: { item: ToolItem }) {
+  const [open, setOpen] = useState(false);
+  const result = item.result as Record<string, any> | undefined;
+  const filePath = (item.args.path as string) || (result?.path as string) || '';
+  const command = (item.args.command as string) || '';
+  const summary =
+    command || filePath || (item.args.pattern as string) || (item.args.url as string) || (item.args.query as string) || '';
+
+  return (
+    <div className="py-1">
+      <button className="flex w-full items-baseline gap-2 text-left outline-none" onClick={() => setOpen((v) => !v)}>
+        <span className="shrink-0 text-xs font-medium text-fg">{TOOL_LABEL[item.tool] || item.tool}</span>
+        {result?.ok === false && <span className="pill bg-del/15 text-del">failed</span>}
+        {result?.blocked ? <span className="pill bg-del/15 text-del">blocked</span> : null}
+        {result?.rejected ? <span className="pill bg-warn/15 text-warn">rejected</span> : null}
+        {summary && <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted">{summary}</span>}
+        <span className="ml-auto shrink-0 text-2xs tabular-nums text-muted">
+          {item.durationMs != null ? `${item.durationMs} ms` : ''}
+        </span>
+        <ChevronRight
+          size={12}
+          strokeWidth={1.5}
+          className={`shrink-0 text-faint transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+        />
+      </button>
+
+      <div className="grid transition-[grid-template-rows] duration-150 ease-out" style={{ gridTemplateRows: open ? '1fr' : '0fr' }}>
+        <div className="overflow-hidden">
+          <div className="pt-1.5">
+            <div className="text-2xs font-medium text-muted">Arguments</div>
+            <CodeBlock>{JSON.stringify(item.args, null, 2)}</CodeBlock>
+            {result && (
+              <>
+                <div className="mt-2 text-2xs font-medium text-muted">Result</div>
+                {typeof result.diff === 'string' && result.diff.trim() ? <DiffBlock diff={result.diff} /> : null}
+                <CodeBlock>{resultPreview(result)}</CodeBlock>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ApprovalCard({ request, decision, comment, pending }: { request: ApprovalRequest; decision?: string; comment?: string; pending: boolean }) {
   const respondApproval = useStore((s) => s.respondApproval);
   const [note, setNote] = useState('');
   const isCommand = request.action === 'run_command';
   const isPlan = request.action === 'plan';
-  const verb = isPlan ? 'Approve plan' : request.action.replace(/_/g, ' ');
+  const verb = isPlan ? 'Plan' : isCommand ? 'Command' : 'Changes';
+  const approveLabel = isPlan ? 'Approve plan' : isCommand ? 'Approve command' : 'Approve changes';
 
   if (!pending && decision) {
     const approved = decision === 'approve' || decision === 'approve_always';
     return (
-      <div className="my-2 rounded-md border border-ink-600 bg-ink-800/60 px-3 py-2 text-[12px]">
-        <span className={approved ? 'text-ok' : 'text-bad'}>
+      <div className="py-1 text-xs text-muted">
+        <span className={approved ? 'text-add' : 'text-del'}>
           {approved ? 'Approved' : 'Rejected'}
-          {decision === 'approve_always' ? ' (always)' : ''}
+          {decision === 'approve_always' ? ' for this session' : ''}
         </span>
-        <span className="mx-1.5 text-ink-400">-</span>
-        <span className="text-ink-200">{verb}</span>
-        {request.path && <span className="mono ml-1 text-ink-300">{request.path}</span>}
-        {isCommand && request.command && <span className="mono ml-1 text-ink-300">{request.command}</span>}
-        {comment && <div className="mt-1 text-ink-400">Note: {comment}</div>}
+        <span className="ml-2 text-fg">{verb}</span>
+        {request.path && <span className="ml-2 font-mono text-2xs text-muted">{request.path}</span>}
+        {isCommand && request.command && <span className="ml-2 font-mono text-2xs text-muted">{request.command}</span>}
+        {comment && <span className="ml-2 text-muted">Note: {comment}</span>}
       </div>
     );
   }
 
   return (
-    <div className="my-2 rounded-md border border-amber-800/70 bg-amber-950/20">
-      <div className="flex items-center gap-2 border-b border-amber-900/50 px-3 py-1.5">
-        <span className="text-[12px] font-semibold text-amber-200">Approval needed</span>
-        <span className="chip">{verb}</span>
-        {riskChip(request.risk)}
-        {request.reason && <span className="min-w-0 flex-1 truncate text-[11px] text-amber-200/70">{request.reason}</span>}
+    <div className="my-1.5 rounded-panel border-l-[3px] border-l-warn bg-raised p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-fg">Approval needed</span>
+        <span className="pill bg-warn/15 text-warn">{verb}</span>
+        {request.risk && request.risk !== 'safe' && <span className="chip">{request.risk}</span>}
       </div>
+      {request.reason && <p className="mt-1 max-w-[72ch] text-2xs text-muted">{request.reason}</p>}
 
-      <div className="px-3 py-2">
-        {isPlan && (
-          <div className="mb-2">
-            <PlanPanel content={request.plan || ''} tasks={(request.tasks as Task[]) || []} title="Proposed plan" compact />
-          </div>
-        )}
+      <div className="mt-2">
+        {isPlan && <PlanPanel content={request.plan || ''} tasks={(request.tasks as Task[]) || []} title="Proposed plan" compact />}
 
         {isCommand && (
           <div>
-            <pre className="mono max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-ink-600 bg-ink-900 p-2 text-[12px] text-ink-100">
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-app p-2.5 font-mono text-xs leading-[1.55] text-fg">
               {request.command}
             </pre>
-            <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-ink-300">
-              {request.cwd && <span>cwd: <span className="mono">{request.cwd}</span></span>}
-              {request.timeout ? <span>timeout: {request.timeout}s</span> : null}
+            <div className="mt-1.5 flex flex-wrap gap-3 text-2xs text-muted">
+              {request.cwd && (
+                <span>
+                  Folder <span className="font-mono">{request.cwd}</span>
+                </span>
+              )}
+              {request.timeout ? <span>Stops after {request.timeout}s</span> : null}
             </div>
           </div>
         )}
 
         {!isCommand && !isPlan && request.path && (
-          <div className="text-[12px] text-ink-200">
-            <span className="mono">{request.path}</span>
-            {request.added != null && <span className="ml-2 text-ok">+{request.added}</span>}
-            {request.removed != null && <span className="ml-1 text-bad">-{request.removed}</span>}
+          <div className="text-xs text-fg">
+            <span className="font-mono">{request.path}</span>
+            {request.added != null && <span className="ml-2 text-add">+{request.added}</span>}
+            {request.removed != null && <span className="ml-1 text-del">-{request.removed}</span>}
           </div>
         )}
 
         {!isPlan && request.diff ? <DiffBlock diff={request.diff} /> : null}
 
         {request.notes && request.notes.length > 0 && (
-          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-200/80">
+          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-2xs text-muted">
             {request.notes.map((n, i) => (
               <li key={i}>{n}</li>
             ))}
           </ul>
         )}
+      </div>
 
-        <input
-          className="input mt-2 w-full"
-          placeholder="Optional note for the agent..."
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
+      <input className="input mt-2.5" placeholder="Optional note for the agent" value={note} onChange={(e) => setNote(e.target.value)} />
 
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button className="btn btn-primary" onClick={() => respondApproval('approve', note.trim() || undefined)}>
-            {isPlan ? 'Approve and run' : 'Approve'}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary" onClick={() => respondApproval('approve', note.trim() || undefined)}>
+          {approveLabel}
+        </button>
+        <button className="btn btn-danger" onClick={() => respondApproval('reject', note.trim() || undefined)}>
+          Reject
+        </button>
+        {!isPlan && (
+          <button
+            className="btn btn-ghost ml-auto"
+            onClick={() => respondApproval('approve_always', note.trim() || undefined)}
+            title="Approve now and stop asking for this action"
+          >
+            Always allow this session
           </button>
-          {!isPlan && (
-            <button className="btn" onClick={() => respondApproval('approve_always', note.trim() || undefined)} title="Approve now and stop asking for this action">
-              Always allow
-            </button>
-          )}
-          <button className="btn btn-danger" onClick={() => respondApproval('reject', note.trim() || undefined)}>
-            Reject
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-function QuestionCard({
-  question,
-  options,
-  answer,
-  pending,
-}: {
-  question: string;
-  options: string[];
-  answer?: string;
-  pending: boolean;
-}) {
+function QuestionCard({ question, options, answer, pending }: { question: string; options: string[]; answer?: string; pending: boolean }) {
   const respondQuestion = useStore((s) => s.respondQuestion);
   const [text, setText] = useState('');
 
   if (!pending) {
     return (
-      <div className="my-2 rounded-md border border-ink-600 bg-ink-800/60 px-3 py-2 text-[12px]">
-        <div className="text-ink-300">{question}</div>
-        {answer && <div className="mt-1 text-ok">Answer: {answer}</div>}
+      <div className="py-1 text-xs">
+        <div className="text-muted">{question}</div>
+        {answer && <div className="mt-0.5 text-fg">You said: {answer}</div>}
       </div>
     );
   }
 
   return (
-    <div className="my-2 rounded-md border border-accent-dim bg-accent/5">
-      <div className="border-b border-ink-700 px-3 py-1.5 text-[12px] font-semibold text-accent">The agent has a question</div>
-      <div className="px-3 py-2">
-        <p className="text-[13px] text-ink-100">{question}</p>
-        {options.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {options.map((option) => (
-              <button key={option} className="btn" onClick={() => respondQuestion(option)}>
-                {option}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="mt-2 flex gap-2">
-          <input
-            className="input flex-1"
-            placeholder="Your answer..."
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && text.trim()) respondQuestion(text.trim());
-            }}
-          />
-          <button className="btn btn-primary" disabled={!text.trim()} onClick={() => respondQuestion(text.trim())}>
-            Send
-          </button>
+    <div className="my-1.5 rounded-panel border-l-[3px] border-l-info bg-raised p-3">
+      <div className="text-xs font-semibold text-fg">The agent has a question</div>
+      <p className="mt-1 max-w-[72ch] text-sm leading-[1.6] text-fg">{question}</p>
+      {options.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {options.map((option) => (
+            <button key={option} className="btn btn-secondary" onClick={() => respondQuestion(option)}>
+              {option}
+            </button>
+          ))}
         </div>
+      )}
+      <div className="mt-2 flex gap-2">
+        <input
+          className="input flex-1"
+          placeholder="Your answer"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && text.trim()) respondQuestion(text.trim());
+          }}
+        />
+        <button className="btn btn-primary" disabled={!text.trim()} onClick={() => respondQuestion(text.trim())}>
+          Send
+        </button>
       </div>
     </div>
   );
 }
 
-function AssistantRow({ item, onAttach }: { item: AssistantItem; onAttach?: (path: string) => void }) {
+function AssistantRow({ item, onAttach }: { item: AssistantItem; onAttach?: (id: string) => void }) {
   const [showThinking, setShowThinking] = useState(false);
   return (
-    <div className="my-1.5">
+    <div className="py-0.5">
       {item.thinking && (
         <div className="mb-1">
-          <button className="text-[11px] text-ink-400 hover:text-ink-200" onClick={() => setShowThinking((v) => !v)}>
-            {showThinking ? 'hide thinking' : 'show thinking'}
+          <button
+            className="flex items-center gap-1 text-2xs text-muted outline-none transition-colors hover:text-fg"
+            onClick={() => setShowThinking((v) => !v)}
+          >
+            <ChevronRight size={12} strokeWidth={1.5} className={`transition-transform duration-150 ${showThinking ? 'rotate-90' : ''}`} />
+            Thinking
           </button>
           {showThinking && (
-            <pre className="mono mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded border border-ink-700 bg-ink-850 p-2 text-[11px] text-ink-300">
+            <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-app p-2.5 font-mono text-xs leading-[1.55] text-muted">
               {item.thinking}
             </pre>
           )}
         </div>
       )}
-      <Markdown text={item.text} />
-      {item.streaming && <span className="ml-0.5 inline-block h-3.5 w-[7px] animate-pulse bg-accent align-text-bottom" />}
+      <div className="max-w-[72ch] text-sm leading-[1.6] text-fg">
+        <Markdown text={item.text} />
+        {item.streaming && (
+          <span className="ml-0.5 inline-block h-[15px] w-[7px] animate-caret align-text-bottom" style={{ backgroundImage: 'var(--agent-grad)' }} />
+        )}
+      </div>
       {onAttach && item.text.includes('```') && (
-        <button className="mt-1 text-[11px] text-ink-400 hover:text-accent" onClick={() => onAttach(item.id)}>
-          attach code as context
+        <button className="mt-1 text-2xs text-muted outline-none transition-colors hover:text-accent" onClick={() => onAttach(item.id)}>
+          Attach code as context
         </button>
       )}
+    </div>
+  );
+}
+
+function UserBubble({ item }: { item: Extract<ChatItem, { kind: 'user' }> }) {
+  return (
+    <div className="my-2 flex justify-end">
+      <div className="max-w-[85%] rounded-panel rounded-br-[4px] bg-raised px-3 py-2 text-sm leading-[1.6] text-fg">
+        <div className="whitespace-pre-wrap break-words">{item.text}</div>
+        {item.attachments && item.attachments.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {item.attachments.map((a) => (
+              <span key={a.path} className="pill bg-app/60 font-mono text-muted">
+                {a.path}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -316,7 +394,6 @@ function AssistantRow({ item, onAttach }: { item: AssistantItem; onAttach?: (pat
 function Composer() {
   const [goal, setGoal] = useState('');
   const running = useStore((s) => s.running);
-  const runStatus = useStore((s) => s.runStatus);
   const activeSessionId = useStore((s) => s.activeSessionId);
   const workspace = useStore((s) => s.workspace);
   const sessions = useStore((s) => s.sessions);
@@ -338,7 +415,7 @@ function Composer() {
     const el = areaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [goal]);
 
   const submit = () => {
@@ -358,7 +435,7 @@ function Composer() {
 
   if (!session) {
     return (
-      <div className="border-t border-ink-700 p-3 text-center text-[12px] text-ink-400">
+      <div className="shrink-0 px-3 pb-3 pt-2 text-center text-2xs text-muted">
         {workspace ? (
           <button className="btn btn-primary" onClick={() => void createSession()}>
             Start a session in {workspace}
@@ -371,25 +448,25 @@ function Composer() {
   }
 
   return (
-    <div className="border-t border-ink-700 bg-ink-850 p-2">
+    <div className="shrink-0 px-3 pb-3 pt-2">
       {attachments.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-1.5">
           {attachments.map((file) => (
-            <span key={file.path} className="chip">
+            <span key={file.path} className="pill bg-raised font-mono text-muted">
               {file.path}
-              <button className="text-ink-400 hover:text-bad" onClick={() => removeAttachment(file.path)}>
+              <button className="text-faint outline-none hover:text-del" onClick={() => removeAttachment(file.path)} title="Remove">
                 x
               </button>
             </span>
           ))}
         </div>
       )}
-      <div className="flex items-end gap-2">
+      <div className="rounded-panel bg-raised p-1.5 transition-shadow focus-within:ring-1 focus-within:ring-accent focus-within:shadow-[var(--glow-accent)]">
         <textarea
           ref={areaRef}
-          className="input min-h-[38px] flex-1 resize-none leading-snug"
+          className="max-h-40 w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-[1.6] text-fg outline-none placeholder:text-faint"
           rows={1}
-          placeholder={running ? 'The agent is working...' : 'Describe what you want done (Enter to send, Shift+Enter for a new line)'}
+          placeholder={running ? 'The agent is working...' : 'Describe what you want done'}
           value={goal}
           onChange={(e) => setGoal(e.target.value)}
           onKeyDown={(e) => {
@@ -399,24 +476,37 @@ function Composer() {
             }
           }}
         />
-        <div className="flex shrink-0 flex-col gap-1">
-          <button className="btn btn-ghost px-2 py-1 text-[11px]" onClick={attachActive} title="Attach the file open in the editor as context">
-            + file
-          </button>
-          {running ? (
-            <button className="btn btn-danger" onClick={stopRun} title="Stop the run (Esc)">
-              Stop
+        <div className="flex items-center gap-1.5 px-1 pb-0.5 pt-1">
+          <span className="pill bg-app/60 font-mono text-muted" title="Model">
+            {session.model}
+          </span>
+          <span className="pill bg-app/60 text-muted" title="Mode">
+            {session.mode}
+          </span>
+          <span className="pill bg-app/60 text-muted" title="Approval mode">
+            {session.approval_mode.replace('_', ' ')}
+          </span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <button className="icon-btn" onClick={attachActive} title="Attach the file open in the editor as context">
+              <Paperclip size={16} strokeWidth={1.5} />
             </button>
-          ) : (
-            <button className="btn btn-primary" disabled={!goal.trim()} onClick={submit}>
-              Send
-            </button>
-          )}
+            {running ? (
+              <span className="rounded-md p-[1.5px]" style={{ backgroundImage: 'var(--agent-grad)' }}>
+                <button
+                  className="btn h-[25px] rounded-[5px] bg-panel px-2.5 text-fg hover:bg-panel/80"
+                  onClick={stopRun}
+                  title="Stop the run (Esc)"
+                >
+                  Stop agent
+                </button>
+              </span>
+            ) : (
+              <button className="btn btn-primary" disabled={!goal.trim()} onClick={submit}>
+                Send
+              </button>
+            )}
+          </div>
         </div>
-      </div>
-      <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] text-ink-400">
-        <span>{running ? `status: ${runStatus}` : 'ready'}</span>
-        <span>{session.mode} - {session.approval_mode}</span>
       </div>
     </div>
   );
@@ -429,11 +519,6 @@ export default function ChatPanel() {
   const chat = useStore((s) => s.chat);
   const pendingApproval = useStore((s) => s.pendingApproval);
   const pendingQuestion = useStore((s) => s.pendingQuestion);
-  const running = useStore((s) => s.running);
-  const step = useStore((s) => s.step);
-  const maxSteps = useStore((s) => s.maxSteps);
-  const usage = useStore((s) => s.usage);
-  const runStatus = useStore((s) => s.runStatus);
   const addAttachment = useStore((s) => s.addAttachment);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
@@ -441,7 +526,7 @@ export default function ChatPanel() {
   useEffect(() => {
     const el = scrollRef.current;
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [chat, running]);
+  }, [chat]);
 
   const attachFromText = (id: string) => {
     const item = chat.find((i) => i.id === id) as AssistantItem | undefined;
@@ -451,111 +536,70 @@ export default function ChatPanel() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-ink-850">
-      <div className="flex items-center gap-2 border-b border-ink-700 px-2.5 py-1 text-[11px] text-ink-300">
-        <span className={`h-1.5 w-1.5 rounded-full ${running ? 'bg-warn animate-pulse' : 'bg-ok'}`} />
-        <span className="capitalize">{runStatus}</span>
-        <span className="text-ink-400">step {step}/{maxSteps}</span>
-        {usage.tokensPerSecond ? <span className="text-ink-400">{usage.tokensPerSecond.toFixed(1)} tok/s</span> : null}
-        {usage.contextTokens ? (
-          <span className="ml-auto text-ink-400" title="Approximate context size">
-            ctx ~{usage.contextTokens}{usage.numCtx ? `/${usage.numCtx}` : ''}
-          </span>
-        ) : null}
-      </div>
-
+    <div className="flex h-full min-h-0 flex-col bg-panel">
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
         onScroll={(e) => {
           const el = e.currentTarget;
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
         }}
       >
         {chat.length === 0 && (
-          <div className="mt-6 px-4 text-center text-[12px] text-ink-400">
-            <p className="text-ink-200">Say what you want built, fixed or explained.</p>
-            <p className="mt-1">
-              Orbit is a local agent: it reads and edits files in your workspace, runs commands (with your approval) and
-              reports back. Try &quot;list the files and summarise the project&quot;.
-            </p>
+          <div className="mx-auto mt-10 max-w-[72ch] text-center">
+            <div className="font-display text-xl font-semibold tracking-[-0.01em] text-fg">Orbit</div>
+            <p className="mt-2 text-sm text-muted">Pick a workspace and tell the agent what to build.</p>
           </div>
         )}
 
-        {chat.map((item) => {
-          switch (item.kind) {
-            case 'user':
-              return (
-                <div key={item.id} className="my-2 flex justify-end">
-                  <div className="max-w-[85%] rounded-lg rounded-br-sm bg-accent-soft/90 px-3 py-2 text-[13px] text-white">
-                    <div className="whitespace-pre-wrap break-words">{item.text}</div>
-                    {item.attachments && item.attachments.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {item.attachments.map((a) => (
-                          <span key={a.path} className="rounded bg-black/25 px-1.5 py-0.5 text-[10px]">
-                            {a.path}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            case 'assistant':
-              return <AssistantRow key={item.id} item={item} onAttach={attachFromText} />;
-            case 'tool':
-              return <ToolCard key={item.id} item={item} />;
-            case 'info':
-              return (
+        {chat.map((item, i) => {
+          const cont = isAgentStep(chat[i + 1] as ChatItem | undefined);
+          const tone = dotTone(item, pendingApproval?.request_id, pendingQuestion?.request_id);
+
+          if (item.kind === 'user') return <UserBubble key={item.id} item={item} />;
+
+          return (
+            <TimelineRow key={item.id} cont={cont} tone={tone}>
+              {item.kind === 'assistant' && <AssistantRow item={item} onAttach={attachFromText} />}
+              {item.kind === 'tool' && <ToolRow item={item} />}
+              {item.kind === 'info' && (
                 <div
-                  key={item.id}
-                  className={`my-1.5 rounded border-l-2 px-2.5 py-1.5 text-[12px] ${
-                    item.tone === 'error'
-                      ? 'border-bad bg-red-950/30 text-red-200'
-                      : item.tone === 'warn'
-                        ? 'border-warn bg-amber-950/20 text-amber-200'
-                        : 'border-ink-500 bg-ink-800 text-ink-300'
+                  className={`my-1 rounded-md border-l-[3px] bg-raised px-2.5 py-1.5 text-xs ${
+                    item.tone === 'error' ? 'border-l-del text-del' : item.tone === 'warn' ? 'border-l-warn text-warn' : 'border-l-line text-muted'
                   }`}
                 >
                   {item.text}
                 </div>
-              );
-            case 'screenshot':
-              return (
-                <div key={item.id} className="my-2">
-                  <img src={item.image} alt={item.caption || 'browser screenshot'} className="max-h-96 rounded border border-ink-600" />
-                  {item.caption && <div className="mt-1 text-[11px] text-ink-400">{item.caption}</div>}
+              )}
+              {item.kind === 'screenshot' && (
+                <div className="my-2">
+                  <img src={item.image} alt={item.caption || 'Browser screenshot'} className="max-h-96 rounded-panel border border-line" />
+                  {item.caption && <div className="mt-1 text-2xs text-muted">{item.caption}</div>}
                 </div>
-              );
-            case 'plan':
-              return (
-                <div key={item.id} className="my-2">
+              )}
+              {item.kind === 'plan' && (
+                <div className="my-1.5">
                   <PlanPanel content={item.content} tasks={item.tasks} />
                 </div>
-              );
-            case 'question':
-              return (
+              )}
+              {item.kind === 'question' && (
                 <QuestionCard
-                  key={item.id}
                   question={item.question}
                   options={item.options}
                   answer={item.answer}
                   pending={pendingQuestion?.request_id === item.requestId}
                 />
-              );
-            case 'approval':
-              return (
+              )}
+              {item.kind === 'approval' && (
                 <ApprovalCard
-                  key={item.id}
                   request={item.request}
-                  decision={item.decision || (pendingApproval?.request_id === item.requestId ? undefined : item.decision)}
+                  decision={item.decision}
                   comment={item.comment}
                   pending={pendingApproval?.request_id === item.requestId}
                 />
-              );
-            default:
-              return null;
-          }
+              )}
+            </TimelineRow>
+          );
         })}
       </div>
 

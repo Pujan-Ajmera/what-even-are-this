@@ -3,9 +3,9 @@
 import { useStore } from '../store/useStore';
 
 const TONE: Record<string, string> = {
-  info: 'border-ink-500 bg-ink-750 text-ink-100',
-  ok: 'border-ok/50 bg-ink-750 text-ink-50',
-  error: 'border-bad/60 bg-red-950/80 text-red-100',
+  info: 'border-l-line',
+  ok: 'border-l-add',
+  error: 'border-l-del',
 };
 
 export default function Toasts() {
@@ -19,11 +19,12 @@ export default function Toasts() {
       {toasts.map((toast) => (
         <button
           key={toast.id}
-          className={`pointer-events-auto animate-fade-in rounded-md border px-3 py-2 text-left text-[12px] shadow-lg ${TONE[toast.tone] || TONE.info}`}
+          className={`animate-pop-in pointer-events-auto rounded-panel border-l-[3px] bg-raised px-3 py-2 text-left text-xs text-fg shadow-popover ${
+            TONE[toast.tone] || TONE.info
+          }`}
           onClick={() => dismissToast(toast.id)}
           title="Dismiss"
         >
-          <span className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${toast.tone === 'error' ? 'bg-bad' : toast.tone === 'ok' ? 'bg-ok' : 'bg-accent'}`} />
           {toast.text}
         </button>
       ))}

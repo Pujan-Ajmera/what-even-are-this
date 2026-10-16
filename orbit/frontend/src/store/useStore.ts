@@ -9,6 +9,7 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { getAgentSocket } from '../api/ws';
+import { applyTheme, initialTheme, rememberTheme, type Theme } from '../theme';
 import type {
   ApprovalRequest,
   Artifact,
@@ -57,7 +58,7 @@ interface State {
   settings: Settings | null;
 
   // ui
-  theme: 'dark' | 'light';
+  theme: Theme;
   view: ViewName;
   bottomTab: BottomTab;
   bottomVisible: boolean;
@@ -108,13 +109,14 @@ interface State {
   saveSettings: (payload: Settings) => Promise<void>;
   loadTools: () => Promise<void>;
 
-  setTheme: (theme: 'dark' | 'light') => void;
+  setTheme: (theme: Theme) => void;
   setView: (view: ViewName) => void;
   setBottomTab: (tab: BottomTab) => void;
   setBottomVisible: (visible: boolean) => void;
   setRightTab: (tab: RightTab) => void;
   setCommandPalette: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setSidebarOpen: (open: boolean) => void;
   toast: (text: string, tone?: Toast['tone']) => void;
   dismissToast: (id: string) => void;
 
@@ -124,6 +126,7 @@ interface State {
   selectSession: (id: string) => Promise<void>;
   updateSession: (id: string, patch: Partial<Session>) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
+  exportSession: () => Promise<void>;
   loadManager: () => Promise<void>;
 
   loadMessages: (sessionId: string) => Promise<void>;
@@ -222,7 +225,7 @@ export const useStore = create<State>((set, get) => ({
   tools: [],
   settings: null,
 
-  theme: 'dark',
+  theme: initialTheme(),
   view: 'agent',
   bottomTab: 'terminal',
   bottomVisible: true,
@@ -332,7 +335,8 @@ export const useStore = create<State>((set, get) => ({
   // -------------------------------------------------------------------- ui
   setTheme(theme) {
     set({ theme });
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    applyTheme(theme);
+    rememberTheme(theme);
   },
   setView(view) {
     set({ view });
@@ -352,6 +356,9 @@ export const useStore = create<State>((set, get) => ({
   },
   setSettingsOpen(settingsOpen) {
     set({ settingsOpen });
+  },
+  setSidebarOpen(sidebarOpen) {
+    set({ sidebarOpen });
   },
   toast(text, tone = 'info') {
     const id = uid();
@@ -448,8 +455,28 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  async loadManager() {
+  async exportSession() {
+    const id = get().activeSessionId;
+    const session = get().sessions.find((s) => s.id === id);
+    if (!id || !session) {
+      get().toast('Open a session first', 'info');
+      return;
+    }
     try {
+      const md = await api.exportSession(id);
+      const blob = new Blob([md], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `orbit-${session.title.replace(/[^\w.-]+/g, '_')}-${id}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      get().toast(`Export failed: ${(err as Error).message}`, 'error');
+    }
+  },
+
+  async loadManager() {    try {
       set({ manager: await api.manager() });
     } catch {
       /* ignore */

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Trash2 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 
 export default function AgentOutput() {
@@ -11,19 +12,21 @@ export default function AgentOutput() {
   }, [lines.length]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-ink-850">
-      <div className="flex items-center gap-2 border-b border-ink-700 px-2 py-1 text-[11px] text-ink-300">
-        <span>Output of commands the agent ran (run_command)</span>
-        <button className="btn btn-ghost ml-auto px-1.5 py-0.5 text-[11px]" onClick={clearOutput}>
-          Clear
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-3 text-2xs text-muted">
+        <span>Output of commands the agent ran</span>
+        <button className="icon-btn ml-auto" onClick={clearOutput} title="Clear output">
+          <Trash2 size={16} strokeWidth={1.5} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-2 py-1 font-mono text-[12px] leading-[1.45] text-ink-200">
-        {lines.length === 0 && <p className="text-ink-400">Nothing yet. Agent commands stream here.</p>}
+      <div className="min-h-0 flex-1 overflow-auto bg-stage px-3 py-2 font-mono text-xs leading-[1.55] text-fg">
+        {lines.length === 0 && <p className="text-muted">Nothing yet. Agent commands stream here.</p>}
         {lines.map((line, idx) => (
           <pre
             key={idx}
-            className={`whitespace-pre-wrap break-words ${line.startsWith('$ ') ? 'text-accent' : line.startsWith('[exit') && !line.includes('exit 0') ? 'text-bad' : ''}`}
+            className={`whitespace-pre-wrap break-words ${
+              line.startsWith('$ ') ? 'text-accent' : line.startsWith('[exit') && !line.includes('exit 0') ? 'text-del' : ''
+            }`}
           >
             {line}
           </pre>

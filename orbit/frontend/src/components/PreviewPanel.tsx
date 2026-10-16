@@ -4,6 +4,7 @@
  */
 
 import { useState } from 'react';
+import { ExternalLink, RotateCw } from 'lucide-react';
 import { api } from '../api/client';
 import { useStore } from '../store/useStore';
 
@@ -30,22 +31,23 @@ export default function PreviewPanel() {
 
   const reload = () => setNonce((n) => n + 1);
 
+  const modeButton = (id: 'url' | 'file', label: string) => (
+    <button
+      className={`h-6 rounded-[5px] px-2 text-2xs font-medium outline-none transition-colors duration-150 ${
+        mode === id ? 'bg-panel text-fg' : 'text-muted hover:text-fg'
+      }`}
+      onClick={() => setMode(id)}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-ink-850">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-700 px-2 py-1.5">
-        <div className="flex overflow-hidden rounded-md border border-ink-500">
-          <button
-            className={`px-2 py-1 text-[11px] ${mode === 'url' ? 'bg-accent-soft text-white' : 'bg-ink-700 text-ink-300'}`}
-            onClick={() => setMode('url')}
-          >
-            URL
-          </button>
-          <button
-            className={`px-2 py-1 text-[11px] ${mode === 'file' ? 'bg-accent-soft text-white' : 'bg-ink-700 text-ink-300'}`}
-            onClick={() => setMode('file')}
-          >
-            Workspace file
-          </button>
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <div className="flex h-9 shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3">
+        <div className="flex h-7 items-center gap-0.5 rounded-md bg-raised p-0.5">
+          {modeButton('url', 'URL')}
+          {modeButton('file', 'Workspace file')}
         </div>
         {mode === 'url' ? (
           <input
@@ -66,22 +68,20 @@ export default function PreviewPanel() {
             onKeyDown={(e) => e.key === 'Enter' && go()}
           />
         )}
-        <button className="btn" onClick={go}>
+        <button className="btn btn-secondary" onClick={go}>
           Go
         </button>
-        <button className="btn" onClick={reload} title="Reload the frame">
-          Reload
+        <button className="icon-btn" onClick={reload} title="Reload the frame">
+          <RotateCw size={16} strokeWidth={1.5} />
         </button>
-        <button className="btn btn-ghost" onClick={() => window.open(src, '_blank', 'noopener')} title="Open in a new browser tab">
-          Open
+        <button className="icon-btn" onClick={() => window.open(src, '_blank', 'noopener')} title="Open in a new browser tab">
+          <ExternalLink size={16} strokeWidth={1.5} />
         </button>
       </div>
 
-      {!workspace && mode === 'file' && (
-        <div className="px-3 py-1 text-[11px] text-warn">Open a workspace first to preview its files.</div>
-      )}
+      {!workspace && mode === 'file' && <div className="px-3 py-1 text-2xs text-warn">Open a workspace first to preview its files.</div>}
 
-      <div className="min-h-0 flex-1 bg-ink-900">
+      <div className="min-h-0 flex-1 bg-app">
         <iframe
           key={nonce}
           title="preview"
@@ -90,8 +90,8 @@ export default function PreviewPanel() {
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
         />
       </div>
-      <div className="border-t border-ink-700 px-2 py-0.5 text-[10px] text-ink-400">
-        Dev servers need CORS/iframe-friendly headers. Static HTML files are loaded through the backend.
+      <div className="border-t border-line px-3 py-1 text-2xs text-muted">
+        Dev servers need iframe-friendly headers. Static HTML files load through the backend.
       </div>
     </div>
   );
