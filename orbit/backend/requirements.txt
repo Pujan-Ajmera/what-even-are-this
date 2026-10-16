@@ -1,0 +1,11 @@
+# Orbit backend - core dependencies (100% free / open source, no API keys required)
+fastapi>=0.115.0
+uvicorn>=0.30.0
+websockets>=12.0
+pydantic>=2.9.0
+pydantic-settings>=2.5.0
+httpx>=0.27.0
+python-dotenv>=1.0.0
+PyYAML>=6.0.1
+beautifulsoup4>=4.12.0
+ddgs>=9.0.0

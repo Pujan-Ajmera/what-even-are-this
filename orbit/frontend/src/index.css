@@ -1,0 +1,120 @@
+@import '@xterm/xterm/css/xterm.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html.light {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  @apply bg-ink-900 text-ink-100 font-sans antialiased;
+}
+
+html.light body {
+  @apply bg-slate-100 text-slate-800;
+}
+
+/* Scrollbars ------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #313b4b;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #48546a;
+  background-clip: content-box;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  background-clip: content-box;
+}
+
+/* Panels ---------------------------------------------------------------- */
+[data-panel-resize-handle-id] {
+  @apply bg-ink-800 transition-colors;
+}
+[data-panel-resize-handle-id]:hover,
+[data-panel-resize-handle-id][data-resize-handle-state='drag'] {
+  @apply bg-accent;
+}
+
+/* Utilities ------------------------------------------------------------- */
+.card {
+  @apply rounded-lg border border-ink-600 bg-ink-800;
+}
+.btn {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-ink-500 bg-ink-700 px-2.5 py-1.5 text-xs font-medium text-ink-100 transition-colors hover:bg-ink-600 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-primary {
+  @apply border-accent-dim bg-accent-soft text-white hover:bg-accent;
+}
+.btn-danger {
+  @apply border-red-900 bg-red-800/80 text-red-50 hover:bg-red-700;
+}
+.btn-ghost {
+  @apply border-transparent bg-transparent hover:bg-ink-700;
+}
+.input {
+  @apply rounded-md border border-ink-500 bg-ink-850 px-2 py-1.5 text-xs text-ink-100 outline-none placeholder:text-ink-400 focus:border-accent;
+}
+.chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-ink-500 bg-ink-700 px-2 py-0.5 text-[11px] text-ink-200;
+}
+.tab {
+  @apply flex items-center gap-2 border-b-2 border-transparent px-3 py-1.5 text-xs text-ink-300 transition-colors hover:text-ink-100;
+}
+.tab-active {
+  @apply border-accent text-ink-100;
+}
+.mono {
+  @apply font-mono;
+}
+
+/* Light-theme overrides for the few hard-coded dark utilities ------------ */
+html.light .card {
+  @apply border-slate-300 bg-white;
+}
+html.light .btn {
+  @apply border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200;
+}
+html.light .btn-primary {
+  @apply border-accent-dim bg-accent-soft text-white hover:bg-accent;
+}
+html.light .input {
+  @apply border-slate-300 bg-white text-slate-800;
+}
+html.light .chip {
+  @apply border-slate-300 bg-slate-100 text-slate-700;
+}
+html.light .tab-active {
+  @apply text-slate-900;
+}
+
+.xterm .xterm-viewport {
+  background-color: transparent !important;
+}
+
+pre {
+  margin: 0;
+}

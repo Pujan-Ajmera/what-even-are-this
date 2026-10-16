@@ -1,0 +1,87 @@
+# Orbit configuration file.
+#
+# Environment variables in `.env` override the values under `ollama` below.
+# Everything in this file is optional - delete it and Orbit still runs.
+
+ollama:
+  # Where your local Ollama daemon listens.
+  host: http://localhost:11434
+  # The model Orbit tries to use first. If this tag is not found in
+  # `ollama list`, Orbit automatically falls back to the first model that is
+  # installed, and tells you in the UI.
+  default_model: glm3.5:4b
+
+tools:
+  # If `enabled` is empty, every tool is available except those in `disabled`.
+  enabled: []
+  disabled: []
+
+safety:
+  # HARD blocklist. These are matched as substrings (case-insensitive) against
+  # every command and are NEVER auto-approved, not even in full-auto mode.
+  blocked_commands:
+    - "rm -rf /"
+    - "rm -rf /*"
+    - "rm -fr /"
+    - "sudo rm -rf /"
+    - "mkfs"
+    - ":(){:|:&};:"
+    - "format c:"
+    - "format d:"
+    - "del /s /q c:\\"
+    - "del /f /s /q c:\\"
+    - "rd /s /q c:\\"
+    - "rmdir /s /q c:\\"
+    - "shutdown"
+    - "reboot"
+    - "halt -p"
+    - "poweroff"
+    - "diskpart"
+    - "bcdedit"
+    - "cipher /w"
+    - "> /dev/sda"
+    - "dd if=/dev/zero of=/dev/sd"
+    - "chmod -R 777 /"
+    - "curl | sh"
+    - "wget | sh"
+  # Extra regexes (added to the built-in ones).
+  blocked_patterns: []
+  # If `allow_commands` is non-empty it acts as an allow-list: only commands
+  # whose prefix matches one of these entries may run.
+  allow_commands: []
+  # Commands matching these prefixes are always denied (unless overridden by an
+  # explicit approval in "ask" mode).
+  deny_commands:
+    - "git push"
+    - "npm publish"
+
+agent:
+  default_mode: normal        # normal | plan | fast
+  default_approval: auto_edits  # ask | auto_edits | full_auto
+  max_steps: 25
+  num_ctx: 8192
+  temperature: 0.2
+  tool_result_char_limit: 6000
+  summarize_at_ratio: 0.75
+
+workspace:
+  # Leave empty to start with no workspace selected.
+  default_root: ""
+  ignored_dirs:
+    - node_modules
+    - .venv
+    - venv
+    - __pycache__
+    - .git
+    - dist
+    - build
+    - .next
+    - .orbit
+    - .mypy_cache
+    - .pytest_cache
+    - .ruff_cache
+    - .idea
+    - .vscode
+    - coverage
+    - target
+    - "*.egg-info"

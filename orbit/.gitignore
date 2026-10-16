@@ -1,0 +1,59 @@
+# Orbit - ignore generated files and local state.
+# `.env.example` IS committed; `.env` is not.
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.eggs/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# SQLite state (sessions, changes, checkpoints index)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.vite/
+*.local
+
+# Agent runtime artifacts inside a workspace
+.orbit/
+workspaces/
+
+# Optional browser tool
+playwright-report/
+test-results/
+
+# Logs
+*.log
+logs/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp

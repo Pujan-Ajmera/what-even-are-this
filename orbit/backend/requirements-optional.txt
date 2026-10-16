@@ -1,0 +1,16 @@
+# Orbit backend - OPTIONAL extras. Orbit runs fine without any of these and degrades
+# gracefully at runtime. Install with:
+#     pip install -r backend/requirements-optional.txt
+#
+# - playwright : real headless Chromium for the browser_task tool
+#   after install run:  playwright install chromium
+# - trafilatura: much better readability extraction for fetch_url (falls back to bs4)
+# - pywinpty   : a real pseudo-terminal for the integrated terminal on Windows
+#                (falls back to a plain subprocess pipe shell)
+# - pytest / pytest-asyncio : the test-suite (tests/ at the repo root)
+
+playwright>=1.45.0
+trafilatura>=1.9.0
+pywinpty>=2.0.13
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
