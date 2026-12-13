@@ -3,7 +3,8 @@
 # Change these freely, no code editing needed.
 # ---------------------------------------------------------------
 TITLE: Seven Letters
-TO: My Love
+# Her name goes here. Leave empty to show no name at all.
+TO:
 FROM: Me
 # The night Letter I opens (YYYY-MM-DD). Letter II opens the next day, and so on.
 START_DATE: 2026-12-13
