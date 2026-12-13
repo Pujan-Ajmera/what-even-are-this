@@ -9,8 +9,8 @@ TO:
 FROM:
 # The date each letter opens (YYYY-MM-DD). Pick any 7 dates, in order.
 # A letter opens at midnight, local time, on its date.
-DATE_1: 2026-12-25
-DATE_2: 2026-12-26
+DATE_1: 2026-12-12
+DATE_2: 2026-12-13
 DATE_3: 2026-12-27
 DATE_4: 2026-12-28
 DATE_5: 2026-12-29
