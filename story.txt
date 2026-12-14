@@ -9,13 +9,13 @@ TO:
 FROM:
 # The date each letter opens (YYYY-MM-DD). Pick any 7 dates, in order.
 # A letter opens at midnight, local time, on its date.
-DATE_1: 2026-12-25
-DATE_2: 2026-12-26
-DATE_3: 2026-12-27
-DATE_4: 2026-12-28
-DATE_5: 2026-12-29
-DATE_6: 2026-12-30
-DATE_7: 2026-12-31
+DATE_1: 2026-12-14
+DATE_2: 2026-12-15
+DATE_3: 2026-12-17
+DATE_4: 2026-12-18
+DATE_5: 2026-12-19
+DATE_6: 2026-12-20
+DATE_7: 2026-12-21
 # Ink colour, font (any Google Font name) and size in pixels
 INK: #a5111c
 FONT: Monsieur La Doulaise
